@@ -1,0 +1,97 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+interface Props {
+  /** Draw under the notch and rounded corners (the page must pad for env(safe-area-inset-*) itself). */
+  coverSafeArea?: boolean;
+  title?: string;
+  description?: string;
+}
+const {
+  title = 'Sunpaw',
+  description = 'A cute roguelike deckbuilder you play in the browser.',
+  coverSafeArea = false,
+} = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content={`width=device-width, initial-scale=1${coverSafeArea ? ', viewport-fit=cover' : ''}`} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0D0E11" />
+    <script is:inline>
+      // Pick the theme before first paint so there is no flash: a saved choice
+      // wins, otherwise follow the system setting (and keep following it).
+      (function () {
+        var root = document.documentElement;
+        var mq = window.matchMedia('(prefers-color-scheme: light)');
+        var saved = function () {
+          try {
+            var t = localStorage.getItem('theme');
+            return t === 'light' || t === 'dark' ? t : null;
+          } catch (e) {
+            return null;
+          }
+        };
+        var apply = function (t) {
+          root.dataset.theme = t;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', t === 'light' ? '#F6F7F9' : '#0D0E11');
+          window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
+        };
+        apply(saved() || (mq.matches ? 'light' : 'dark'));
+        mq.addEventListener('change', function (e) {
+          if (!saved()) apply(e.matches ? 'light' : 'dark');
+        });
+        // t is 'light', 'dark' or 'system' (forget the choice, follow the OS).
+        window.__setTheme = function (t) {
+          try {
+            if (t === 'system') localStorage.removeItem('theme');
+            else localStorage.setItem('theme', t);
+          } catch (e) {}
+          apply(t === 'system' ? (mq.matches ? 'light' : 'dark') : t);
+        };
+        window.__themePref = function () {
+          return saved() || 'system';
+        };
+      })();
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Header />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      // If the game's script fails to load (for example a page left
+      // over from before a deploy asks for a file the deploy removed), reload
+      // once to get the current page instead of leaving its loading message up.
+      window.addEventListener('astro:hydration-error', (e) => {
+        const err = (e as CustomEvent<{ error?: unknown }>).detail?.error;
+        const msg = String((err as Error | undefined)?.message ?? err ?? '');
+        if (!/dynamically imported module|module script failed|error loading dynamically imported/i.test(msg)) return;
+        try {
+          const key = 'reloaded-for-module:' + location.pathname;
+          if (sessionStorage.getItem(key)) return;
+          sessionStorage.setItem(key, '1');
+        } catch {
+          return;
+        }
+        location.reload();
+      });
+    </script>
+  </body>
+</html>

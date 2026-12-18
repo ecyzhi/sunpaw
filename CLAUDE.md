@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this repo is
+
+Sunpaw: a cute roguelike deckbuilder played in the browser. A baby sun bear fights down twelve sewer floors to the Rat King by playing poker hands. There is also an endless mode (deeper, harder sewers after the Rat King).
+
+The game was copied from `src/games/sunpaw/` in the personal site repo `ecyzhi/ecyzhi.github.io` (live at `ecyzhi.com/games/sunpaw/`), at commit `b677ff4`. Development continues here. The site still has its own copy and still serves the live game until a deploy for this repo is set up; changes made here do not reach the live site on their own.
+
+Stack: [Astro](https://astro.build) static site with one React island. The page mounts the game with `client:only="react"`.
+
+## Commands
+
+```bash
+npm install
+npm run dev      # local dev server at http://localhost:4321
+npm run check    # astro check (TypeScript + .astro diagnostics)
+npm run build    # static output in dist/
+npm run preview  # serve dist/
+```
+
+There is no test suite. `npm run check && npm run build` is what CI runs on pull requests (`.github/workflows/ci.yml`). There is no deploy workflow yet.
+
+## Layout
+
+- `src/games/sunpaw/` is the game. Keep game code here, and keep it free of site or page concerns.
+  - `engine.ts` holds the rules. Every function takes a `Run` and changes it in place; the React side clones the run first. Randomness comes from a seeded generator stored in the run, so a saved run resumes exactly. Also holds map generation, scoring (`evaluate`, `scoreHand`, `playHand`), enemy turns (`endTurn`), shop/camp/event actions, `EVENTS`, and save/load.
+  - `data.ts` is static content: suits, poker hands, card mods, relics, enemies and their intents.
+  - `Sunpaw.tsx` is the whole UI (title, map, battle, reward, shop, camp, event, treasure, game over, gallery, menu).
+  - `sprites.tsx` maps enemies and the player to the WebP felt art in `art/sprites/`; `art/backgrounds/` has the title and the light/dark stage art.
+  - `icons.tsx` holds inline SVG icons; `help.ts` holds the How to play steps and FAQ, shown under the game and in the in-run menu.
+  - `game.css` holds all game styles (class prefix `ld-`, from the game's old name Lantern Deep).
+- `src/pages/index.astro` is the only page: the game plus How to play and the FAQ. Its styles handle the full-screen modes described below.
+- `src/layouts/Base.astro`, `src/components/Header.astro`, `src/components/Footer.astro` are a trimmed copy of the site's shell: a header with the "Sunpaw" title and the theme toggle, and a footer.
+- `src/styles/global.css` is the site's design tokens and base styles, copied as is. The game relies on them.
+- `public/favicon.svg` is still the site's "e." mark; replace it when the game gets its own icon.
+
+## Things to know
+
+- **Theme.** `data-theme` on `<html>` (`light` or `dark`) is set before first paint by the inline script in `Base.astro` (saved choice in `localStorage.theme`, otherwise the system setting). The header toggle cycles follow system / light / dark. `game.css` defines game colours per theme (`--blade`, `--shield`, `--herb`, `--rune`, `--hp`, `--paper*`, `--stage`, …) on top of the global tokens (`--accent`, `--line`, `--surface`, `--text`, `--radius`, `--font-mono`, …). Every colour must come from a token so both themes work.
+- **Full-screen modes.** `Sunpaw.tsx` toggles classes on `<html>`: `ld-playing` while a run is open (hides How to play, the FAQ and the footer), `ld-focus` for full screen (also hides the header), and `ld-locked`. `index.astro` sizes the game with `--ld-hdr` (header height, 65px including its border), `--ld-pt` and `--ld-pb`, and pads for `env(safe-area-inset-*)`. If the header height changes, update `--ld-hdr`.
+- **Saves.** `localStorage` keys `sunpaw:run`, `sunpaw:stats` and `sunpaw:focus`. `engine.ts` migrates old `lantern-deep:*` keys. A saved run is the serialised `Run`, so changing the `Run` shape needs care not to break saves in progress (or a version check that drops them). Nothing leaves the browser.
+- **Fonts.** Fredoka for game display text (imported by `Sunpaw.tsx`), Inter and JetBrains Mono for the shell (imported by `Base.astro`), all self-hosted via `@fontsource-variable`.
+- It must work with touch and mouse, on phone and desktop widths, in both themes.
+
+## Not carried over from the site
+
+The PWA (service worker and manifest), sitemap, canonical URLs and the custom domain. Add what is needed when this repo gets its own deploy.

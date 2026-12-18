@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Sunpaw: a cute roguelike deckbuilder played in the browser. A baby sun bear fights down twelve sewer floors to the Rat King by playing poker hands. There is also an endless mode (deeper, harder sewers after the Rat King).
 
-The game was copied from `src/games/sunpaw/` in the personal site repo `ecyzhi/ecyzhi.github.io` (live at `ecyzhi.com/games/sunpaw/`), at commit `b677ff4`. Development continues here. The site still has its own copy and still serves the live game until a deploy for this repo is set up; changes made here do not reach the live site on their own.
+The game was copied from `src/games/sunpaw/` in the personal site repo `ecyzhi/ecyzhi.github.io` (live at `ecyzhi.com/games/sunpaw/`), at commit `b677ff4`. Development continues here. This repo deploys to GitHub Pages as a project site at `https://ecyzhi.com/sunpaw/` (the user site `ecyzhi.github.io` owns the custom domain). The site repo keeps its own, separate copy at `/games/sunpaw/`; changes made here do not reach that copy.
 
 Stack: [Astro](https://astro.build) static site with one React island. The page mounts the game with `client:only="react"`.
 
@@ -20,7 +20,9 @@ npm run build    # static output in dist/
 npm run preview  # serve dist/
 ```
 
-There is no test suite. `npm run check && npm run build` is what CI runs on pull requests (`.github/workflows/ci.yml`). There is no deploy workflow yet.
+There is no test suite. `npm run check && npm run build` is what CI runs on pull requests (`.github/workflows/ci.yml`). Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`; the repo's Pages source must be set to GitHub Actions).
+
+The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root paths like `/favicon.svg`: use `import.meta.env.BASE_URL` for links and files in `public/`, and import assets from `src/` so Vite adds the base.
 
 ## Layout
 
@@ -46,4 +48,4 @@ There is no test suite. `npm run check && npm run build` is what CI runs on pull
 
 ## Not carried over from the site
 
-The PWA (service worker and manifest), sitemap, canonical URLs and the custom domain. Add what is needed when this repo gets its own deploy.
+The PWA (service worker and manifest), sitemap and canonical URLs. Add them here if needed, keeping the `/sunpaw` base in mind.

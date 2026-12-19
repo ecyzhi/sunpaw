@@ -980,7 +980,6 @@ function BattleView(props: {
         <section className="ld-score" aria-live="polite">
           <div className="ld-score-text">
             <div className="ld-hand-name">{score ? score.name : 'Pick cards'}</div>
-            <div className="ld-split">{score ? `${chosen.length} of 5 picked` : `Up to 5 of your ${size}`}</div>
           </div>
           <div className="ld-calc mono">
             <span className="ld-chip">{score?.base ?? 0}</span>×<span className={`ld-chip ld-mult${score && fmtMult(score).length > 3 ? " ld-long" : ""}`}>{score ? fmtMult(score) : 0}</span>

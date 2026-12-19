@@ -1233,6 +1233,9 @@ button.ld-intent {
   font-weight: 800;
   font-size: clamp(14px, 4.4vw, 18px);
   line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ld-split {
   font-size: 12.5px;

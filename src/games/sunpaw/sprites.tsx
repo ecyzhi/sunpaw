@@ -2,8 +2,7 @@
 // Each one is shown with <img>: the browser decodes the picture once and
 // can then move or shake it cheaply on phones. An enemy's picture is the file
 // named after its id (the original enemy ids, kept so saved runs still load).
-// Variant enemies use recoloured copies of older art, made by
-// scripts/tint-sprites.py.
+// scripts/felt-sticker.py turns a ComfyUI render into a sprite.
 
 const FILES = import.meta.glob<string>('./art/sprites/*.webp', { eager: true, query: '?url', import: 'default' });
 const ART: Record<string, string> = Object.fromEntries(Object.entries(FILES).map(([path, url]) => [path.split('/').pop()!.replace('.webp', ''), url]));

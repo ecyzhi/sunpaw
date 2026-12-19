@@ -146,7 +146,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'spore-witch', name: 'Sneezy Skunk', hp: 380, tier: 'normal', text: 'One whiff and your paws feel weak.', moves: [{ weak: 2, atk: 16 }, { frail: 2, atk: 24 }, { heal: 42, blk: 30 }] },
   { id: 'barrow-ogre', name: 'Big Badger', hp: 830, tier: 'elite', text: 'Elite. Hits hard and gets grumpier.', moves: [{ atk: 36 }, { blk: 72, str: 2 }, { shred: 1, atk: 15, hits: 2 }] },
   { id: 'mirror-wraith', name: 'Magpie Thief', hp: 700, tier: 'elite', text: 'Elite. Dazzles you, then pecks many times.', moves: [{ weak: 2, atk: 23 }, { atk: 10, hits: 3, pierce: 10 }, { blk: 60, dim: 1 }] },
-  // Second batch: variants whose felt art is a recoloured older enemy (scripts/tint-sprites.py).
+  // Second batch (art from ComfyUI, made into stickers by scripts/felt-sticker.py).
   { id: 'puddle-frog', name: 'Puddle Frog', hp: 280, tier: 'easy', text: 'Splashes about, then belly-flops.', moves: [{ atk: 11, hits: 2 }, { blk: 30, weak: 1 }, { atk: 27 }] },
   { id: 'sunset-moth', name: 'Sunset Moth', hp: 240, tier: 'easy', text: 'Glows orange and nibbles while you squint.', moves: [{ dim: 1, atk: 10 }, { atk: 9, hits: 2 }, { heal: 30, blk: 20 }] },
   { id: 'sneaky-pup', name: 'Sneaky Pup', hp: 270, tier: 'easy', text: 'Nabs your gold and runs. Beat it to get the gold back.', moves: [{ steal: 12, atk: 12 }, { atk: 8, hits: 3 }, { steal: 12, blk: 24 }] },

@@ -7,6 +7,9 @@
 import { BACKPACKS, MAX_SPICE, RELICS } from './data';
 import { depthOf, spiceOf, type Run, type Stats } from './engine';
 
+/** Kinds of enemy to beat for the naturalist goal. */
+export const NATURALIST = 12;
+
 export interface GoalDef {
   id: string;
   name: string;
@@ -19,6 +22,7 @@ export const GOALS: GoalDef[] = [
   { id: 'quick', name: 'Quick snack', text: 'Win a fight on its first turn.' },
   { id: 'four', name: 'Four of a kind', text: 'Play a Four of a kind.' },
   { id: 'gold', name: 'Honey money', text: 'Hold 200 gold at once.' },
+  { id: 'naturalist', name: 'Sewer naturalist', text: `Defeat ${NATURALIST} different kinds of pests, over any number of runs.` },
   { id: 'king', name: 'Royal visit', text: 'Reach the Rat King.' },
   { id: 'win', name: 'Honey home', text: 'Beat the Rat King.' },
   { id: 'deep', name: 'Deeper still', text: 'Reach depth 2 in an endless run.' },
@@ -90,9 +94,13 @@ export function progress(prev: Run, next: Run, stats: Stats): Progress {
     spice3: bossFell && spice >= 3,
     spice10: bossFell && spice >= 10,
   };
+  let out = stats;
+  // Kinds of enemy beaten, across runs.
+  const kind = fell ? pb!.enemy.id : null;
+  if (kind && !(out.beaten ?? []).includes(kind)) out = { ...out, beaten: [...(out.beaten ?? []), kind] };
+  checks.naturalist = (out.beaten?.length ?? 0) >= NATURALIST;
   const had = goalsDone(stats);
   const done = GOALS.map((g) => g.id).filter((id) => checks[id] && !had.has(id));
-  let out = stats;
   if (done.length) out = { ...out, goals: [...(out.goals ?? []), ...done] };
   let unlocked: number | undefined;
   if (bossFell) {

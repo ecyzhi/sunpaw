@@ -31,6 +31,7 @@ The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root path
   - `data.ts` is static content: suits, poker hands, card mods, relics, enemies and their intents.
   - `Sunpaw.tsx` is the whole UI (title, map, battle, reward, shop, camp, event, treasure, game over, gallery, menu).
   - `sprites.tsx` maps enemies and the player to the WebP felt art in `art/sprites/`; `art/backgrounds/` has the title and the light/dark stage art.
+  - `audio.ts` is all sound, made in code with the Web Audio API (no audio files): buses (sfx, music, duck, master, limiter), named sound effects (`sfx`), procedural music whose mood (`setMood`: calm, battle, boss) changes on bar lines, and the sound settings. `Sunpaw.tsx` plays cues in `playCues` by comparing the run before and after each action. Audio starts on the first tap or key press.
   - `icons.tsx` holds inline SVG icons; `help.ts` holds the How to play steps and FAQ, shown under the game and in the in-run menu.
   - `game.css` holds all game styles (class prefix `ld-`, from the game's old name Lantern Deep).
 - `src/pages/index.astro` is the only page: the game plus How to play and the FAQ. Its styles handle the full-screen modes described below.
@@ -42,7 +43,7 @@ The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root path
 
 - **Theme.** `data-theme` on `<html>` (`light` or `dark`) is set before first paint by the inline script in `Base.astro` (saved choice in `localStorage.theme`, otherwise the system setting). The header toggle cycles follow system / light / dark. `game.css` defines game colours per theme (`--blade`, `--shield`, `--herb`, `--rune`, `--hp`, `--paper*`, `--stage`, …) on top of the global tokens (`--accent`, `--line`, `--surface`, `--text`, `--radius`, `--font-mono`, …). Every colour must come from a token so both themes work.
 - **Full-screen modes.** `Sunpaw.tsx` toggles classes on `<html>`: `ld-playing` while a run is open (hides How to play, the FAQ and the footer), `ld-focus` for full screen (also hides the header), and `ld-locked`. `index.astro` sizes the game with `--ld-hdr` (header height, 65px including its border), `--ld-pt` and `--ld-pb`, and pads for `env(safe-area-inset-*)`. If the header height changes, update `--ld-hdr`.
-- **Saves.** `localStorage` keys `sunpaw:run`, `sunpaw:stats` and `sunpaw:focus`. `engine.ts` migrates old `lantern-deep:*` keys. A saved run is the serialised `Run`, so changing the `Run` shape needs care not to break saves in progress (or a version check that drops them). Nothing leaves the browser.
+- **Saves.** `localStorage` keys `sunpaw:run`, `sunpaw:stats`, `sunpaw:focus` and `sunpaw:settings` (sound). `engine.ts` migrates old `lantern-deep:*` keys. A saved run is the serialised `Run`, so changing the `Run` shape needs care not to break saves in progress (or a version check that drops them). Nothing leaves the browser.
 - **Fonts.** Fredoka for game display text (imported by `Sunpaw.tsx`), Inter and JetBrains Mono for the shell (imported by `Base.astro`), all self-hosted via `@fontsource-variable`.
 - It must work with touch and mouse, on phone and desktop widths, in both themes.
 

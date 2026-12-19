@@ -45,6 +45,7 @@ import {
 import { Icon, iconPath } from './icons';
 import { beruArt, EnemySprite, PeddlerSprite, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
+import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource-variable/fredoka';
 import './game.css';
 
@@ -68,6 +69,8 @@ export default function Sunpaw() {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [bySuit, setBySuit] = useState(false);
   const [battleEnding, setBattleEnding] = useState(false);
+  const [snd, setSnd] = useState<SoundSettings>(() => loadSoundSettings());
+  const [showSettings, setShowSettings] = useState(false);
   const runRef = useRef(run);
   runRef.current = run;
   const floatKey = useRef(0);
@@ -75,6 +78,36 @@ export default function Sunpaw() {
   const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => saveRun(run), [run]);
+
+  // Sound: browsers allow audio only after a tap or key press, so the first one starts it.
+  // Every button in the game gives a soft tap; buttons with their own sound opt out.
+  useEffect(() => {
+    applySoundSettings(snd);
+    saveSoundSettings(snd);
+  }, [snd]);
+  useEffect(() => {
+    const wake = () => unlock();
+    const click = (e: MouseEvent) => {
+      const el = (e.target as Element | null)?.closest?.('button, [role="button"], summary');
+      if (el && el.closest('.ld') && !el.closest('[data-sfx="off"]') && !(el as HTMLButtonElement).disabled) sfx('tap');
+    };
+    document.addEventListener('pointerdown', wake, true);
+    document.addEventListener('keydown', wake, true);
+    document.addEventListener('click', click, true);
+    return () => {
+      document.removeEventListener('pointerdown', wake, true);
+      document.removeEventListener('keydown', wake, true);
+      document.removeEventListener('click', click, true);
+    };
+  }, []);
+  // Music follows the screen: calm between fights, livelier in fights, darker for the Rat King.
+  const screen = playing && run ? run.screen : 'title';
+  const bossFight = !!run?.battle?.boss;
+  useEffect(() => {
+    if (screen === 'over' || screen === 'won') setMood('off');
+    else if (screen === 'battle') setMood(bossFight ? 'boss' : 'battle');
+    else setMood('calm');
+  }, [screen, bossFight]);
   useEffect(
     () => () => {
       if (endTimer.current) clearTimeout(endTimer.current);
@@ -166,6 +199,7 @@ export default function Sunpaw() {
       }
       window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
     }
+    playCues(prev, next, fx || [], enemyDied);
     if (fx && fx.length) {
       const add = fx.filter((f) => f.kind !== 'shatter').map((f) => ({ ...f, key: floatKey.current++ }));
       setFloats((fl) => [...fl, ...add]);
@@ -176,6 +210,32 @@ export default function Sunpaw() {
         setShatters((sh) => [...sh, ...broke]);
         setTimeout(() => setShatters((sh) => sh.filter((f) => !broke.includes(f))), 2200);
       }
+    }
+  }
+
+  /** Sounds for what an action changed. The hand chime and discard swish are played by their buttons. */
+  function playCues(prev: Run, next: Run, fx: Fx[], enemyDied: boolean) {
+    const amount = (f: Fx) => Math.abs(parseInt(f.text, 10)) || 0;
+    const enemyMax = prev.battle?.enemy.max ?? 1;
+    const hits = fx.filter((f) => f.target === 'enemy' && f.kind === 'dmg');
+    if (hits.length) sfx(hits.some((f) => amount(f) >= enemyMax * 0.2) ? 'bigHit' : 'hit', 0, 0.12);
+    else if (fx.some((f) => f.target === 'enemy' && f.text === 'blocked')) sfx('blocked', 0, 0.12);
+    if (fx.some((f) => f.target === 'player' && f.kind === 'dmg')) sfx('hurt');
+    else if (fx.some((f) => f.target === 'player' && f.text === 'blocked')) sfx('blocked');
+    if (fx.some((f) => f.kind === 'blk')) sfx('block', 0, 0.2);
+    if (fx.some((f) => f.target === 'player' && f.kind === 'heal')) sfx('heal', 0, 0.25);
+    if (fx.some((f) => f.kind === 'shatter')) sfx('pop', 0, 0.3);
+
+    if (next.screen === 'won' && prev.screen !== 'won') sfx('won', 0, 0.4);
+    else if (next.screen === 'over' && prev.screen !== 'over') sfx('lost', 0, 0.3);
+    else if (enemyDied) sfx('victory', 0, 0.35);
+    else if (prev.screen === 'map' && next.screen !== 'map') sfx(next.screen === 'battle' ? 'encounter' : 'step');
+    else if (prev.screen !== 'battle') {
+      if (next.relics.length > prev.relics.length) sfx('relic');
+      else if (next.deck.length > prev.deck.length) sfx('card');
+      else if (next.deck.length < prev.deck.length) sfx('discard');
+      else if (next.gold !== prev.gold) sfx('coin');
+      else if (next.hp > prev.hp) sfx('heal');
     }
   }
 
@@ -203,8 +263,13 @@ export default function Sunpaw() {
 
   if (!playing || !run) {
     return (
-      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)}>
+      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onSettings={() => setShowSettings(true)}>
         {showGallery && <Gallery run={run} onClose={() => setShowGallery(false)} />}
+        {showSettings && (
+          <Modal title="Settings" onClose={() => setShowSettings(false)}>
+            <SoundPanel snd={snd} setSnd={setSnd} />
+          </Modal>
+        )}
       </Title>
     );
   }
@@ -256,6 +321,16 @@ export default function Sunpaw() {
             <Icon name="deck" size={17} />
             <span className="mono">{pile ? `${pile.left}/${run.deck.length}` : run.deck.length}</span>
           </button>
+          <button
+            type="button"
+            className="ld-icon-btn"
+            onClick={() => setSnd({ ...snd, muted: !snd.muted })}
+            aria-label={snd.muted ? 'Turn sound on' : 'Mute sound'}
+            aria-pressed={snd.muted}
+            title={snd.muted ? 'Sound off' : 'Sound on'}
+          >
+            <Icon name={snd.muted ? 'mute' : 'sound'} size={18} />
+          </button>
           <button type="button" className="ld-icon-btn" onClick={() => setConfirmQuit(true)} aria-label="Menu">
             <Icon name="menu" size={18} />
           </button>
@@ -288,11 +363,15 @@ export default function Sunpaw() {
           onPlay={() => {
             const ids = sel;
             setSel([]);
+            const r = runRef.current;
+            const sc = r?.battle && scoreHand(r, r.battle.hand.filter((c) => ids.includes(c.id)));
+            if (sc) sfx('hand', 1 - HANDS.findIndex((h) => h[0] === sc.name) / (HANDS.length - 1));
             act((r) => playHand(r, ids));
           }}
           onDiscard={() => {
             const ids = sel;
             setSel([]);
+            sfx('discard');
             act((r) => discard(r, ids));
           }}
           onEnd={() => {
@@ -396,6 +475,10 @@ export default function Sunpaw() {
             </span>
           </button>
           <details className="ld-help">
+            <summary>Sound</summary>
+            <SoundPanel snd={snd} setSnd={setSnd} />
+          </details>
+          <details className="ld-help">
             <summary>How to play</summary>
             <ol className="ld-help-steps">
               {steps.map((st) => (
@@ -471,7 +554,7 @@ function SunPawMark() {
   );
 }
 
-function Title({ run, stats, onNew, onEndless, onContinue, onGallery, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; children?: ReactNode }) {
+function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onSettings, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onSettings: () => void; children?: ReactNode }) {
   return (
     <div className="ld ld-title">
       <div className="ld-title-art" role="img" aria-label="Beru the baby sun bear facing the Rat King across a golden-lit sewer." />
@@ -495,6 +578,9 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, children }
           </button>
           <button type="button" className="ld-btn" onClick={onGallery}>
             Gallery
+          </button>
+          <button type="button" className="ld-btn" onClick={onSettings}>
+            Settings
           </button>
         </div>
         <p className="ld-note">Endless: after the Rat King a deeper, harder sewer begins. The peddler also sells max HP. How deep can you go?</p>
@@ -1015,10 +1101,10 @@ function BattleView(props: {
           <button type="button" className="ld-btn" disabled={busy} onClick={onEnd}>
             End turn<small className="ld-hide-sm">enemy acts</small>
           </button>
-          <button type="button" className="ld-btn ld-pri" disabled={!score || !b.plays || dying} onClick={playNow}>
+          <button type="button" className="ld-btn ld-pri" data-sfx="off" disabled={!score || !b.plays || dying} onClick={playNow}>
             Play hand<small>{b.plays} left</small>
           </button>
-          <button type="button" className="ld-btn" disabled={!sel.length || !b.discs || busy} onClick={onDiscard}>
+          <button type="button" className="ld-btn" data-sfx="off" disabled={!sel.length || !b.discs || busy} onClick={onDiscard}>
             Discard<small>{b.discs} left</small>
           </button>
         </div>
@@ -1950,6 +2036,46 @@ function EndView({ run, onNew, onTitle }: { run: Run; onNew: () => void; onTitle
 }
 
 /** `top` stays pinned under the title while the rest scrolls (tabs, filters, notes). */
+/* ---------- settings ---------- */
+
+function SoundPanel({ snd, setSnd }: { snd: SoundSettings; setSnd: (s: SoundSettings) => void }) {
+  const slider = (key: 'sfx' | 'music', label: string) => {
+    const v = Math.round(snd[key] * 100);
+    return (
+      <label className="ld-sound-row">
+        <span>{label}</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={v}
+          disabled={snd.muted}
+          aria-valuetext={`${v}%`}
+          onChange={(e) => setSnd({ ...snd, [key]: +e.target.value / 100 })}
+          // A short sample at the new level when you let go.
+          onPointerUp={() => key === 'sfx' && sfx('hand', 0.5)}
+          onKeyUp={() => key === 'sfx' && sfx('hand', 0.5)}
+        />
+        <span className="mono ld-sound-val">{v}%</span>
+      </label>
+    );
+  };
+  return (
+    <div className="ld-sound">
+      <label className="ld-sound-row ld-sound-switch">
+        <span>
+          <b>Sound</b>
+          <span className="ld-muted">Effects and music, made in your browser.</span>
+        </span>
+        <input type="checkbox" role="switch" checked={!snd.muted} onChange={(e) => setSnd({ ...snd, muted: !e.target.checked })} />
+      </label>
+      {slider('sfx', 'Sound effects')}
+      {slider('music', 'Music')}
+    </div>
+  );
+}
+
 function Modal({ title, onClose, top, children }: { title: string; onClose: () => void; top?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

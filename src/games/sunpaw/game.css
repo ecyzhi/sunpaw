@@ -2505,3 +2505,81 @@ button.ld-intent {
     animation: none;
   }
 }
+/* sound settings */
+.ld-sound {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+.ld-sound-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.ld-sound-row > span:first-child {
+  flex: 0 0 7.5em;
+}
+.ld-sound-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent-fill);
+  height: 28px;
+}
+.ld-sound-row input:disabled {
+  opacity: 0.45;
+}
+.ld-sound-val {
+  flex: none;
+  width: 3.2em;
+  text-align: right;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ld-sound-switch {
+  justify-content: space-between;
+}
+.ld-sound-switch > span:first-child {
+  flex: 1;
+  display: grid;
+}
+.ld-sound-switch .ld-muted {
+  font-size: 13px;
+}
+.ld-sound-switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ld-sound-switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s, background 0.15s;
+}
+.ld-sound-switch input:checked {
+  background: var(--accent-fill);
+  border-color: transparent;
+}
+.ld-sound-switch input:checked::after {
+  background: var(--on-accent);
+  transform: translateX(18px);
+}
+.ld-sound-switch input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

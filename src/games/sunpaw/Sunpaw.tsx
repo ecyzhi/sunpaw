@@ -81,6 +81,7 @@ export default function Sunpaw() {
   const [battleEnding, setBattleEnding] = useState(false);
   const [snd, setSnd] = useState<SoundSettings>(() => loadSoundSettings());
   const [showSettings, setShowSettings] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const runRef = useRef(run);
   runRef.current = run;
   const floatKey = useRef(0);
@@ -125,13 +126,9 @@ export default function Sunpaw() {
     [],
   );
 
-  // During a run the game fills the screen: the page hides its breadcrumb,
-  // How to play, questions and footer (see the page's styles).
   const inRun = playing && !!run;
   useEffect(() => {
-    document.documentElement.classList.toggle('ld-playing', inRun);
     if (inRun) window.scrollTo({ top: 0 });
-    return () => document.documentElement.classList.remove('ld-playing');
   }, [inRun]);
 
   // In portrait the fight and the map fit exactly, so the page doesn't scroll at all.
@@ -142,37 +139,9 @@ export default function Sunpaw() {
     return () => document.documentElement.classList.remove('ld-locked');
   }, [locked]);
 
-  // Full screen: hides the site header too, and asks the browser for real
-  // full screen where it allows it (not on iPhone, where the CSS alone applies).
-  const [focus, setFocus] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem('sunpaw:focus') === '1');
-  useEffect(() => {
-    document.documentElement.classList.toggle('ld-focus', inRun && focus);
-    try {
-      localStorage.setItem('sunpaw:focus', focus ? '1' : '0');
-    } catch {}
-    return () => document.documentElement.classList.remove('ld-focus');
-  }, [inRun, focus]);
-  useEffect(() => {
-    // Leaving browser full screen with Esc or a gesture leaves focus mode too.
-    const on = () => !document.fullscreenElement && setFocus((f) => (f && fsAsked.current ? false : f));
-    document.addEventListener('fullscreenchange', on);
-    return () => document.removeEventListener('fullscreenchange', on);
-  }, []);
-  const fsAsked = useRef(false);
-  function toggleFocus() {
-    const next = !focus;
-    setFocus(next);
-    const el = document.documentElement;
-    if (next && el.requestFullscreen && !document.fullscreenElement) {
-      fsAsked.current = true;
-      el.requestFullscreen().catch(() => (fsAsked.current = false));
-    } else if (!next && document.fullscreenElement) {
-      fsAsked.current = false;
-      document.exitFullscreen().catch(() => {});
-    }
-  }
-
-
+  // The page is already all game; full screen also hides the browser's own bars,
+  // where the browser allows it (not on iPhone, whose Safari has no full screen for pages).
+  const fs = useFullscreen();
 
   /** Apply a rule from engine.ts to a copy of the run. */
   function act(fn: (r: Run) => Fx[] | void) {
@@ -296,13 +265,19 @@ export default function Sunpaw() {
 
   if (!playing || !run) {
     return (
-      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)}>
+      <Title run={run} stats={stats} fs={fs} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)} onHelp={() => setShowHelp(true)}>
         {showGallery && <Gallery run={run} stats={stats} onClose={() => setShowGallery(false)} />}
         {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
         {setup && <RunSetup mode={setup} stats={stats} replaces={!!run} onStart={beginRun} onClose={() => setSetup(null)} />}
         {showSettings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
+            <ThemePanel />
             <SoundPanel snd={snd} setSnd={setSnd} />
+          </Modal>
+        )}
+        {showHelp && (
+          <Modal title="How to play" onClose={() => setShowHelp(false)}>
+            <HelpPanel />
           </Modal>
         )}
       </Title>
@@ -545,37 +520,28 @@ export default function Sunpaw() {
             </span>
           </button>
           <details className="ld-help">
-            <summary>Sound</summary>
+            <summary>Settings</summary>
+            <ThemePanel />
             <SoundPanel snd={snd} setSnd={setSnd} />
           </details>
           <details className="ld-help">
             <summary>How to play</summary>
-            <ol className="ld-help-steps">
-              {steps.map((st) => (
-                <li key={st.title}>
-                  <b>{st.title}.</b> {st.body}
-                </li>
-              ))}
-            </ol>
-            {faqs.map((f) => (
-              <details key={f.q} className="ld-help-q">
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
+            <HelpPanel />
           </details>
           <div className="ld-row">
-            <button
-              type="button"
-              className="ld-btn"
-              onClick={() => {
-                setConfirmQuit(false);
-                toggleFocus();
-              }}
-            >
-              <Icon name={focus ? 'shrink' : 'expand'} size={16} />
-              {focus ? 'Exit full screen' : 'Full screen'}
-            </button>
+            {fs.can && (
+              <button
+                type="button"
+                className="ld-btn"
+                onClick={() => {
+                  setConfirmQuit(false);
+                  fs.toggle();
+                }}
+              >
+                <Icon name={fs.on ? 'shrink' : 'expand'} size={16} />
+                {fs.on ? 'Exit full screen' : 'Full screen'}
+              </button>
+            )}
             <button
               type="button"
               className="ld-btn"
@@ -624,17 +590,25 @@ function SunPawMark() {
   );
 }
 
-function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; children?: ReactNode }) {
+function Title({ run, stats, fs, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; fs: Fullscreen; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
   const legend = goalsDone(stats).has('spice10');
   return (
     <div className="ld ld-title">
       <div className="ld-title-art" role="img" aria-label="Beru the baby sun bear facing the Rat King across a golden-lit sewer." />
+      <div className="ld-title-tools">
+        <ThemeButton />
+        {fs.can && (
+          <button type="button" className="ld-icon-btn" onClick={fs.toggle} aria-label={fs.on ? 'Exit full screen' : 'Full screen'} title={fs.on ? 'Exit full screen' : 'Full screen'}>
+            <Icon name={fs.on ? 'shrink' : 'expand'} size={18} />
+          </button>
+        )}
+      </div>
       <div className="ld-title-body">
         <h2 className="ld-logo">
           Sunpaw
           <SunPawMark />
           {legend && (
-            <span className="ld-legend" title="Sun bear legend: you beat spice 10">
+            <span className="ld-crown" title="Sun bear legend: you beat spice 10">
               <Icon name="crown" size={26} title="Sun bear legend" />
             </span>
           )}
@@ -661,6 +635,9 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, o
           </button>
           <button type="button" className="ld-btn" onClick={onGallery}>
             Gallery
+          </button>
+          <button type="button" className="ld-btn" onClick={onHelp}>
+            How to play
           </button>
           <button type="button" className="ld-btn" onClick={onSettings}>
             Settings
@@ -2328,6 +2305,102 @@ function SoundPanel({ snd, setSnd }: { snd: SoundSettings; setSnd: (s: SoundSett
       {slider('sfx', 'Sound effects')}
       {slider('music', 'Music')}
     </div>
+  );
+}
+
+/* ---------- full screen, theme and help ---------- */
+
+type Fullscreen = { can: boolean; on: boolean; toggle: () => void };
+
+/** Browser full screen for the whole page, kept in step when the player leaves it with Esc or a gesture. */
+function useFullscreen(): Fullscreen {
+  const [on, setOn] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const can = typeof document !== 'undefined' && !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+  const toggle = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  return { can, on, toggle };
+}
+
+type ThemePref = 'system' | 'light' | 'dark';
+type ThemeWindow = Window & { __setTheme?: (t: ThemePref) => void; __themePref?: () => ThemePref };
+
+/** The theme the page's inline script applies (see Base.astro): a saved choice, or the system setting. */
+function useTheme(): [ThemePref, 'light' | 'dark', (t: ThemePref) => void] {
+  const w = (typeof window !== 'undefined' ? window : {}) as ThemeWindow;
+  const read = (): ThemePref => w.__themePref?.() ?? 'system';
+  const shown = () => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  const [pref, setPref] = useState<ThemePref>(read);
+  const [now, setNow] = useState<'light' | 'dark'>(shown);
+  useEffect(() => {
+    const sync = () => {
+      setPref(read());
+      setNow(shown());
+    };
+    window.addEventListener('themechange', sync);
+    return () => window.removeEventListener('themechange', sync);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return [pref, now, (t) => w.__setTheme?.(t)];
+}
+
+/** One tap swaps light and dark (and remembers it); the Settings panel can go back to following the system. */
+function ThemeButton() {
+  const [, now, set] = useTheme();
+  const next = now === 'light' ? 'dark' : 'light';
+  return (
+    <button type="button" className="ld-icon-btn" onClick={() => set(next)} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}>
+      <Icon name={now === 'light' ? 'sun' : 'moon'} size={18} />
+    </button>
+  );
+}
+
+function ThemePanel() {
+  const [pref, , set] = useTheme();
+  const opts: [ThemePref, string][] = [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+  ];
+  return (
+    <div className="ld-sound-row ld-theme-row">
+      <span>
+        <b>Theme</b>
+      </span>
+      <div className="ld-seg" role="radiogroup" aria-label="Theme">
+        {opts.map(([id, label]) => (
+          <button key={id} type="button" role="radio" aria-checked={pref === id} className="ld-seg-btn" onClick={() => set(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HelpPanel() {
+  return (
+    <>
+      <ol className="ld-help-steps">
+        {steps.map((st) => (
+          <li key={st.title}>
+            <b>{st.title}.</b> {st.body}
+          </li>
+        ))}
+      </ol>
+      {faqs.map((f) => (
+        <details key={f.q} className="ld-help-q">
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </>
   );
 }
 

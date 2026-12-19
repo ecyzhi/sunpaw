@@ -109,10 +109,12 @@
   font-size: 14px;
 }
 
-/* title */
+/* title: fills the screen like the rest of the game */
 .ld-title {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--ld-hdr, 0px) - var(--ld-pt, 12px) - var(--ld-pb, 12px));
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -166,12 +168,31 @@
   letter-spacing: 0;
   margin-bottom: 12px;
 }
+.ld-title-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+.ld-title-tools .ld-icon-btn {
+  width: 40px;
+  height: 40px;
+}
 @media (max-width: 720px) {
   .ld-title {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 1fr) auto;
   }
   .ld-title-art {
-    min-height: 220px;
+    min-height: 200px;
+  }
+  /* on a phone the buttons sit over the picture */
+  .ld-title-tools .ld-icon-btn {
+    width: 44px;
+    height: 44px;
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
   }
 }
 
@@ -1038,15 +1059,15 @@ button.ld-intent {
 }
 
 /* ---------- the fight fills one screen ---------- */
-/* During a run the game fills the screen under the 64px sticky header (the
-   page drops its other content and keeps 8px above and below). The fight and
+/* The game fills the window (the page keeps --ld-pt above and --ld-pb below,
+   clear of the safe areas). The fight and
    the map stretch to fill it; if their content can't fit (a phone in
    landscape) the page scrolls instead of squashing it. */
 .ld.ld-fit {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  min-height: calc(100dvh - var(--ld-hdr, 65px) - var(--ld-pt, 8px) - var(--ld-pb, 8px));
+  min-height: calc(100dvh - var(--ld-hdr, 0px) - var(--ld-pt, 12px) - var(--ld-pb, 12px));
 }
 .ld-fit:not(.ld-fill) {
   align-content: start;
@@ -1535,7 +1556,7 @@ button.ld-intent {
     overscroll-behavior: none;
   }
   :root.ld-locked .ld.ld-fill {
-    height: calc(100dvh - var(--ld-hdr, 65px) - var(--ld-pt, 8px) - var(--ld-pb, 8px));
+    height: calc(100dvh - var(--ld-hdr, 0px) - var(--ld-pt, 12px) - var(--ld-pb, 12px));
     min-height: 0;
   }
   :root.ld-locked .ld-fight-main {
@@ -2073,9 +2094,26 @@ button.ld-intent {
 /* ---------- painted stage, moving sprites and paper rooms ---------- */
 
 /* the title is a framed felt illustration */
+/* The whole picture always shows (both Beru and the Rat King); the space
+   around it is a blurred, darkened copy so the art still fills its side. */
 .ld-title-art {
-  background: #1b242b url('./art/backgrounds/title.webp') center / cover no-repeat;
+  background: #1b242b;
   height: 100%;
+  isolation: isolate;
+}
+.ld-title-art::before,
+.ld-title-art::after {
+  content: '';
+  position: absolute;
+  background: url('./art/backgrounds/title.webp') center / cover no-repeat;
+}
+.ld-title-art::before {
+  inset: -24px;
+  filter: blur(20px) brightness(0.55) saturate(1.1);
+}
+.ld-title-art::after {
+  inset: 0;
+  background-size: contain;
 }
 .ld-logo {
   position: relative;
@@ -2518,6 +2556,36 @@ button.ld-intent {
   min-height: 44px;
   font-size: 14px;
 }
+.ld-theme-row {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ld-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--surface);
+}
+.ld-seg-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ld-seg-btn[aria-checked='true'] {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.ld-seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .ld-sound-row > span:first-child {
   flex: 0 0 7.5em;
 }
@@ -2592,7 +2660,7 @@ button.ld-intent {
 .ld-pri .ld-count {
   color: inherit;
 }
-.ld-legend {
+.ld-crown {
   /* sits beside the logo, outside its dashed underline */
   position: absolute;
   left: 100%;

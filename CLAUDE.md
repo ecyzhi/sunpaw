@@ -49,3 +49,9 @@ The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root path
 ## Not carried over from the site
 
 The PWA (service worker and manifest), sitemap and canonical URLs. Add them here if needed, keeping the `/sunpaw` base in mind.
+
+## Agent skills
+
+For any game-development task, load the `router` skill first and follow the skill it points to.
+
+`.claude/skills/` holds ten skills from [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) at commit `47ad654` (Apache-2.0, see `LICENSE-gamedev-skills` and `NOTICE-gamedev-skills` there): `router`, `card-game`, `roguelike`, `procedural-gen`, `game-feel`, `game-ui-ux`, `game-visuals`, `save-systems`, `audio-design` and `web-game-playtest`. The router also names skills for other engines; those were left out because Sunpaw doesn't use them. The skills were reviewed before install: no hooks, MCP servers or tool permissions, and none of the bundled scripts make network calls (the `web-game-playtest` runner only accepts loopback URLs or local files). To add or update one, copy its folder from upstream and review the diff.

@@ -841,6 +841,9 @@ function IntentView({ m, str }: { m: Intent; str: number }) {
   if (m.weak) parts.push(<span key="w" className="deb"><Icon name="weak" size={15} />Weak</span>);
   if (m.frail) parts.push(<span key="f" className="deb"><Icon name="frail" size={15} />Frail</span>);
   if (m.dim) parts.push(<span key="d" className="deb"><Icon name="dim" size={15} />Dim</span>);
+  if (m.steal) parts.push(<span key="g" className="deb" title="Steals your gold"><Icon name="steal" size={15} />{m.steal}</span>);
+  if (m.spikes) parts.push(<span key="k" className="buf" title="You take this much each time you play a hand"><Icon name="spikes" size={15} />+{m.spikes}</span>);
+  if (m.leech) parts.push(<span key="l" className="heal" title="Heals for the damage that gets through"><Icon name="leech" size={15} />Leech</span>);
   return <>{parts}</>;
 }
 
@@ -852,6 +855,8 @@ const STATUS_TEXT: Record<string, string> = {
   weak: 'Your hands score ×0.75 for this many more turns.',
   frail: 'Your Shields give 25% less block for this many more turns.',
   dim: 'Your eyes are dusty: you hold 1 fewer card next turn.',
+  spikes: 'You take this much damage every time you play a hand. Block soaks it. Lasts the whole fight.',
+  stolen: 'Gold it took from you. Beat it to get it all back.',
 };
 
 function describeIntent(m: Intent, str: number) {
@@ -870,6 +875,9 @@ function describeMove(m: Intent, str: number) {
   if (m.weak) out.push(`make you weak for ${m.weak} turns (score ×0.75)`);
   if (m.frail) out.push(`make you frail for ${m.frail} turns (25% less block)`);
   if (m.dim) out.push('dim your sight (draw 1 fewer card)');
+  if (m.steal) out.push(`steal up to ${m.steal} gold (you get it back if you win)`);
+  if (m.spikes) out.push(`grow ${m.spikes} spikes (you take ${m.spikes} more each time you play a hand)`);
+  if (m.leech) out.push('heal for the damage that gets through your block');
   const text = out.join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -899,6 +907,8 @@ function EnemyInfo({ run }: { run: Run }) {
     e.blk > 0 && { key: 'block', label: 'Block', value: e.blk, cls: 'blk', icon: 'blk' },
     e.str > 0 && { key: 'strength', label: 'Strength', value: e.str, cls: 'buf', icon: 'str' },
     e.bleed > 0 && { key: 'bleed', label: 'Bleed', value: e.bleed, cls: 'hit', icon: 'bleed' },
+    (e.spikes ?? 0) > 0 && { key: 'spikes', label: 'Spikes', value: e.spikes!, cls: 'buf', icon: 'spikes' },
+    (e.stolen ?? 0) > 0 && { key: 'stolen', label: 'Stolen gold', value: e.stolen!, cls: 'deb', icon: 'steal' },
   ].filter(Boolean) as Parameters<typeof StatusList>[0]['items'];
   return (
     <>
@@ -1140,6 +1150,18 @@ function BattleView(props: {
                 <span className="hit" title="Bleed: takes this much damage at the start of its turn">
                   <Icon name="bleed" size={13} />
                   {e.bleed}
+                </span>
+              )}
+              {(e.spikes ?? 0) > 0 && (
+                <span className="buf" title="Spikes: you take this much each time you play a hand">
+                  <Icon name="spikes" size={13} />
+                  {e.spikes}
+                </span>
+              )}
+              {(e.stolen ?? 0) > 0 && (
+                <span className="deb" title="Stolen gold: beat it to get it back">
+                  <Icon name="steal" size={13} />
+                  {e.stolen}
                 </span>
               )}
             </button>
@@ -2177,7 +2199,10 @@ function GoalsPanel({ stats, onClose }: { stats: Stats; onClose: () => void }) {
               </span>
               <span>
                 <b>{g.name}</b>
-                <span className="ld-muted">{g.text}</span>
+                <span className="ld-muted">
+                  {g.text}
+                  {g.id === 'naturalist' && !ok && ` (${stats.beaten?.length ?? 0} so far)`}
+                </span>
                 {rw.length > 0 && <span className="ld-goal-reward">{(ok ? 'Unlocked: ' : 'Unlocks: ') + rw.join(', ')}</span>}
               </span>
             </li>

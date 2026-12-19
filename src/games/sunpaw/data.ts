@@ -84,6 +84,19 @@ export const RELICS: RelicDef[] = [
   { id: 'piggy-bank', name: 'Piggy Bank', text: '+1 multiplier for every 50 gold you hold (up to +5).', rarity: 'uncommon', icon: 'piggy', unlock: 'gold' },
   { id: 'quick-paws', name: 'Quick Paws', text: '+1 hand to play on the first turn of each fight.', rarity: 'uncommon', icon: 'bolt', unlock: 'quick' },
   { id: 'clover', name: 'Four-leaf Clover', text: 'Four of a kind scores ×2.', rarity: 'rare', icon: 'clover', unlock: 'four' },
+  // Second batch.
+  { id: 'tin-lid', name: 'Tin Can Lid', text: 'Shield cards add +3 to the base when they score.', rarity: 'common', icon: 'lid' },
+  { id: 'rubber-duck', name: 'Rubber Duck', text: '+8 to the base on Pair and Three of a kind.', rarity: 'common', icon: 'duck' },
+  { id: 'acorn-cap', name: 'Acorn Helmet', text: 'Gain 5 block at the start of each turn.', rarity: 'common', icon: 'acorn' },
+  { id: 'cozy-scarf', name: 'Cozy Scarf', text: '+10 max HP when you take it.', rarity: 'common', icon: 'scarf' },
+  { id: 'slingshot', name: 'Pebble Slingshot', text: 'Hit the enemy for 12 at the start of each of your turns.', rarity: 'common', icon: 'sling' },
+  { id: 'bubble-wand', name: 'Bubble Wand', text: 'Bubble cards never pop.', rarity: 'uncommon', icon: 'wand' },
+  { id: 'earmuffs', name: 'Earmuffs', text: 'Weak, frail and dim from enemies last 1 turn less.', rarity: 'uncommon', icon: 'muffs' },
+  { id: 'paper-boat', name: 'Paper Boat', text: 'Rune cards add +1 multiplier when they score.', rarity: 'uncommon', icon: 'boat' },
+  { id: 'bee-friend', name: 'Bee Friend', text: 'Enemies start each fight with 5 bleed. Thorn cards give 5 bleed instead of 3.', rarity: 'uncommon', icon: 'bee' },
+  { id: 'last-cookie', name: 'Last Cookie', text: 'The last hand you play each turn scores ×1.5.', rarity: 'rare', icon: 'cookie' },
+  { id: 'patchwork', name: 'Patchwork Quilt', text: '+1 multiplier for each different suit among the scoring cards.', rarity: 'uncommon', icon: 'quilt', unlock: 'naturalist' },
+  { id: 'bear-hug', name: 'Bear Hug', text: 'When you end your turn, deal damage equal to half your block.', rarity: 'rare', icon: 'hug', unlock: 'naturalist' },
 ];
 
 export const relicById = (id: string) => RELICS.find((r) => r.id === id)!;
@@ -103,6 +116,12 @@ export interface Intent {
   shred?: number;
   /** Your Shields give 25% less block for this many turns. */
   frail?: number;
+  /** Takes this much of your gold. You get it all back when the enemy is beaten. */
+  steal?: number;
+  /** Grows spikes: you take this much more damage every time you play a hand, for the rest of the fight. */
+  spikes?: number;
+  /** Heals the enemy for the damage that gets through your block. */
+  leech?: boolean;
 }
 
 export type EnemyTier = 'easy' | 'normal' | 'elite' | 'boss';
@@ -113,6 +132,8 @@ export interface EnemyDef {
   tier: EnemyTier;
   text: string;
   moves: Intent[];
+  /** Earliest floor it can appear on (fights and elites). */
+  from?: number;
 }
 
 export const ENEMIES: EnemyDef[] = [
@@ -125,6 +146,17 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'spore-witch', name: 'Sneezy Skunk', hp: 380, tier: 'normal', text: 'One whiff and your paws feel weak.', moves: [{ weak: 2, atk: 16 }, { frail: 2, atk: 24 }, { heal: 42, blk: 30 }] },
   { id: 'barrow-ogre', name: 'Big Badger', hp: 830, tier: 'elite', text: 'Elite. Hits hard and gets grumpier.', moves: [{ atk: 36 }, { blk: 72, str: 2 }, { shred: 1, atk: 15, hits: 2 }] },
   { id: 'mirror-wraith', name: 'Magpie Thief', hp: 700, tier: 'elite', text: 'Elite. Dazzles you, then pecks many times.', moves: [{ weak: 2, atk: 23 }, { atk: 10, hits: 3, pierce: 10 }, { blk: 60, dim: 1 }] },
+  // Second batch: variants whose felt art is a recoloured older enemy (scripts/tint-sprites.py).
+  { id: 'puddle-frog', name: 'Puddle Frog', hp: 280, tier: 'easy', text: 'Splashes about, then belly-flops.', moves: [{ atk: 11, hits: 2 }, { blk: 30, weak: 1 }, { atk: 27 }] },
+  { id: 'sunset-moth', name: 'Sunset Moth', hp: 240, tier: 'easy', text: 'Glows orange and nibbles while you squint.', moves: [{ dim: 1, atk: 10 }, { atk: 9, hits: 2 }, { heal: 30, blk: 20 }] },
+  { id: 'sneaky-pup', name: 'Sneaky Pup', hp: 270, tier: 'easy', text: 'Nabs your gold and runs. Beat it to get the gold back.', moves: [{ steal: 12, atk: 12 }, { atk: 8, hits: 3 }, { steal: 12, blk: 24 }] },
+  { id: 'prickly-hog', name: 'Prickly Hedgehog', hp: 480, tier: 'normal', text: 'Its spikes keep growing. Every hand you play pricks your paws.', moves: [{ spikes: 3, blk: 40 }, { atk: 28 }, { atk: 13, hits: 2 }] },
+  { id: 'mossy-skunk', name: 'Mossy Skunk', hp: 400, tier: 'normal', text: 'Smells like a damp sock. Makes you weak and frail.', moves: [{ frail: 2, weak: 1, atk: 14 }, { atk: 10, hits: 3 }, { blk: 40, heal: 30 }] },
+  { id: 'night-bats', name: 'Vampire Bats', hp: 340, tier: 'normal', text: 'Every nibble that gets through heals them. Block keeps them hungry.', moves: [{ atk: 7, hits: 4, leech: true }, { weak: 2, blk: 24 }, { atk: 8, hits: 4, leech: true }] },
+  { id: 'old-tortoise', name: 'Grandpa Tortoise', hp: 620, tier: 'normal', from: 7, text: 'Older, slower, crankier. Only lives deep in the pipes.', moves: [{ blk: 50, str: 1 }, { atk: 18, hits: 2 }, { shred: 1, atk: 34 }] },
+  { id: 'crow-bandit', name: 'Crow Bandit', hp: 800, tier: 'elite', text: 'Elite. Steals gold, grows sharp feathers and pecks through your block.', moves: [{ steal: 20, atk: 18 }, { atk: 9, hits: 4 }, { blk: 50, spikes: 4 }, { steal: 20, pierce: 14 }] },
+  { id: 'honey-badger', name: 'Honey Badger', hp: 880, tier: 'elite', from: 7, text: 'Elite. Fearless, and every bite that lands patches it up.', moves: [{ atk: 24, leech: true }, { str: 3, blk: 50 }, { atk: 12, hits: 3 }, { shred: 1, atk: 40 }] },
+  { id: 'toad-queen', name: 'Toad Queen', hp: 780, tier: 'elite', text: 'Elite. Sits on her lily throne and grows warts that sting.', moves: [{ blk: 60, heal: 40 }, { atk: 16, hits: 2, weak: 1 }, { atk: 44, spikes: 2 }] },
   { id: 'hollow-king', name: 'The Rat King', hp: 1660, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 32 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
 ];
 

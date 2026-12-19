@@ -8,6 +8,7 @@ import {
   HANDS,
   RELICS,
   enemyById,
+  relicById,
   type RelicDef,
   MAX_SPICE,
   type HandName,
@@ -49,6 +50,10 @@ export interface Enemy {
   str: number;
   bleed: number;
   step: number;
+  /** Gold it has stolen, given back when it is beaten. */
+  stolen?: number;
+  /** Damage you take each time you play a hand. */
+  spikes?: number;
 }
 
 export interface Battle {
@@ -146,6 +151,8 @@ export interface Run {
   hands?: Partial<Record<HandName, number>>;
   /** Goals completed during this run, shown on the end screen. */
   goals?: string[];
+  /** Event ids already met this run, so they don't repeat until all have been seen. */
+  seenEvents?: string[];
 }
 
 export const FLOORS = 12;
@@ -225,8 +232,8 @@ export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story', o
   for (const s of ['blade', 'shield', 'herb', 'rune'] as Suit[])
     for (let r = pack === 'tidy' ? 3 : 1; r <= 10; r++) run.deck.push({ id: run.nextId++, s, r, bonus: 0 });
   if (pack === 'picnic') for (const c of shuffle(run, run.deck.slice()).slice(0, 3)) c.mod = pick(run, MOD_LIST);
-  if (pack !== 'tidy') run.relics.push(pick(run, RELICS.filter((r) => r.rarity === 'common' && inPool(run, r))).id);
-  if (pack === 'shiny') run.relics.push(pick(run, RELICS.filter((r) => r.rarity === 'uncommon' && inPool(run, r))).id);
+  if (pack !== 'tidy') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'common' && inPool(run, r))).id);
+  if (pack === 'shiny') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'uncommon' && inPool(run, r))).id);
   run.map = makeMap(run);
   return run;
 }
@@ -319,12 +326,12 @@ export function enterNode(run: Run, id: number) {
   run.reward = run.shop = run.event = run.treasure = run.camp = undefined;
   switch (node.type) {
     case 'fight': {
-      const pool = ENEMIES.filter((e) => (node.floor <= 3 ? e.tier === 'easy' : e.tier === 'easy' || e.tier === 'normal'));
+      const pool = ENEMIES.filter((e) => (node.floor <= 3 ? e.tier === 'easy' : e.tier === 'easy' || e.tier === 'normal') && node.floor >= (e.from ?? 0));
       startBattle(run, pick(run, pool).id);
       break;
     }
     case 'elite':
-      startBattle(run, pick(run, ENEMIES.filter((e) => e.tier === 'elite')).id);
+      startBattle(run, pick(run, ENEMIES.filter((e) => e.tier === 'elite' && node.floor >= (e.from ?? 0))).id);
       break;
     case 'boss':
       startBattle(run, 'hollow-king');
@@ -341,10 +348,15 @@ export function enterNode(run: Run, id: number) {
       run.treasure = { relic: randomRelic(run, rand(run) < 0.3 ? 'rare' : 'uncommon'), taken: false };
       run.screen = 'treasure';
       break;
-    case 'event':
-      run.event = { id: pick(run, EVENTS).id };
+    case 'event': {
+      const seen = run.seenEvents ?? [];
+      const fresh = EVENTS.filter((e) => !seen.includes(e.id));
+      const id = pick(run, fresh.length ? fresh : EVENTS).id;
+      run.seenEvents = fresh.length ? [...seen, id] : [id];
+      run.event = { id };
       run.screen = 'event';
       break;
+    }
   }
 }
 
@@ -371,7 +383,7 @@ function startBattle(run: Run, enemyId: string) {
   if (spicy(run, 9) && def.tier === 'boss') scale *= 1.25;
   const hp = Math.round(def.hp * scale);
   run.battle = {
-    enemy: { id: def.id, hp, max: hp, blk: 0, str, bleed: 0, step: 0 },
+    enemy: { id: def.id, hp, max: hp, blk: 0, str, bleed: has(run, 'bee-friend') ? 5 : 0, step: 0 },
     draw: shuffle(run, run.deck.map((c) => ({ ...c }))),
     disc: [],
     hand: [],
@@ -416,15 +428,17 @@ function refill(run: Run) {
   b.dimmed = Math.min(b.dim, Math.max(0, handSize(run) - b.hand.length));
 }
 
-function startTurn(run: Run, first = false) {
+function startTurn(run: Run, first = false, fx: Fx[] = []) {
   const b = run.battle!;
   b.turn++;
   if (!first) b.blk = has(run, 'iron-will') ? Math.floor(b.blk / 2) : 0;
+  if (has(run, 'acorn-cap')) (b.blk += 5), fx.push({ target: 'player', text: '+5 block', kind: 'blk' });
   b.plays = playsPerTurn(run);
   b.discs = discsPerTurn(run);
   b.playedThisTurn = 0;
   refill(run);
   b.dim = 0;
+  if (has(run, 'slingshot')) log(run, 'Pebble Slingshot', { kind: 'play', dmg: hitEnemy(run, 12, fx) });
 }
 
 /** How much of a Shield share becomes block. */
@@ -511,21 +525,27 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
       if (c.bonus) add(baseParts, c.bonus, 'Sharpened');
       if (c.s === 'blade' && has(run, 'ember-charm')) add(baseParts, 3, 'Sunny Sill');
       if (c.s === 'rune' && has(run, 'night-light')) add(baseParts, 4, 'Night Light');
+      if (c.s === 'shield' && has(run, 'tin-lid')) add(baseParts, 3, 'Tin Can Lid');
       if (c.s === 'blade') blades++;
       if (c.s === 'herb') heal += has(run, 'herb-pouch') ? 4 : 2;
       if (c.mod === 'ember') add(baseParts, 6, 'Ember');
       if (c.mod === 'glass') timesParts.push({ v: 2, label: 'Bubble' });
       if (c.mod === 'gilded') gold += 3;
-      if (c.mod === 'thorn') bleed += 3;
+      if (c.mod === 'thorn') bleed += has(run, 'bee-friend') ? 5 : 3;
       if (c.mod === 'moon') draw += 1;
     }
   }
+  const runes = ev.scoring.filter((c) => c.s === 'rune').length;
   if (blades) multParts.push({ v: blades * (has(run, 'rune-lens') ? 2 : 1), label: blades > 1 ? `${blades} Blades` : 'Blade' });
   const n = ev.name;
   if (has(run, 'whetstone') && (n === 'Pair' || n === 'Two pair' || n === 'Full house')) multParts.push({ v: 2, label: 'Scratching Post' });
   if (has(run, 'twin-fangs') && n === 'Two pair') multParts.push({ v: 4, label: 'Twin Mice' });
   if (has(run, 'triple-crown') && (n === 'Three of a kind' || n === 'Four of a kind')) multParts.push({ v: 3, label: 'Yarn Crown' });
   if (has(run, 'straight-arrow') && (n === 'Straight' || n === 'Straight flush')) baseParts.push({ v: 12, label: 'Shooting Star' });
+  if (has(run, 'rubber-duck') && (n === 'Pair' || n === 'Three of a kind')) baseParts.push({ v: 8, label: 'Rubber Duck' });
+  if (runes && has(run, 'paper-boat')) multParts.push({ v: runes, label: 'Paper Boat' });
+  const suits = new Set(ev.scoring.map((c) => c.s)).size;
+  if (has(run, 'patchwork')) multParts.push({ v: suits, label: 'Patchwork Quilt' });
   if (b && has(run, 'bone-dice') && b.playedThisTurn === 0) multParts.push({ v: 3, label: 'Morning Stretch' });
   const piggy = has(run, 'piggy-bank') ? Math.min(5, Math.floor(run.gold / 50)) : 0;
   if (piggy) multParts.push({ v: piggy, label: 'Piggy Bank' });
@@ -533,6 +553,7 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   if (has(run, 'glow-moss') && n === 'High card') timesParts.push({ v: 3, label: 'Firefly Jar' });
   if (has(run, 'clover') && n === 'Four of a kind') timesParts.push({ v: 2, label: 'Four-leaf Clover' });
   if (b && has(run, 'hunter-mark') && b.playedThisFight === 0) timesParts.push({ v: 2, label: 'Pounce' });
+  if (b && has(run, 'last-cookie') && b.plays === 1) timesParts.push({ v: 1.5, label: 'Last Cookie' });
   if (b && b.weak > 0) timesParts.push({ v: 0.75, label: 'Weak' });
   const base = baseParts.reduce((t, x) => t + x.v, 0);
   const mult = multParts.reduce((t, x) => t + x.v, 0);
@@ -543,7 +564,6 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   const shieldShare = Math.round((total * shields) / ev.scoring.length);
   const block = Math.round(shieldShare * SHIELD_RATE * (b && (b.frail ?? 0) > 0 ? 0.75 : 1));
   // Rune shares are spells: that part of the damage ignores enemy block.
-  const runes = ev.scoring.filter((c) => c.s === 'rune').length;
   const pierce = Math.round((total * runes) / ev.scoring.length);
   return { name: n, pierce, runes, scoring: ev.scoring.map((c) => c.id), base, mult, times, total, dmg: total - shieldShare, shieldShare, block, heal, gold, bleed, draw, cards: ev.scoring.length, shields, herbs: ev.scoring.filter((c) => c.s === 'herb').length, baseParts, multParts, timesParts };
 }
@@ -591,7 +611,7 @@ export function playHand(run: Run, ids: number[]): Fx[] {
   log(run, sc.name, { kind: 'play', sub: `${sc.base} × ${fmtMult(sc)} = ${sc.total}`, dmg: dealt, blk: sc.block || undefined, heal: healed || undefined });
   b.hand = b.hand.filter((c) => !ids.includes(c.id));
   for (const c of cards) {
-    if (c.mod === 'glass' && sc.scoring.includes(c.id) && rand(run) < 0.25) {
+    if (c.mod === 'glass' && sc.scoring.includes(c.id) && !has(run, 'bubble-wand') && rand(run) < 0.25) {
       run.deck = run.deck.filter((d) => d.id !== c.id);
       log(run, `Your Bubble ${c.r} popped`, { kind: 'pop' });
       fx.push({ target: 'player', text: `Bubble ${c.r} popped`, kind: 'shatter', card: { ...c } });
@@ -606,7 +626,28 @@ export function playHand(run: Run, ids: number[]): Fx[] {
     }
   }
   if (b.enemy.hp <= 0) winBattle(run);
+  else if (b.enemy.spikes) {
+    const taken = hitPlayer(run, b.enemy.spikes);
+    fx.push({ target: 'player', text: taken ? `-${taken}` : 'blocked', kind: taken ? 'dmg' : 'info' });
+    log(run, 'Spikes prick your paws', { kind: 'enemy', dmg: taken });
+    if (run.hp <= 0) lose(run);
+  }
   return fx;
+}
+
+/** Damage to you that your block soaks first. Returns what got through. */
+function hitPlayer(run: Run, amount: number) {
+  const b = run.battle!;
+  const absorbed = Math.min(b.blk, amount);
+  b.blk -= absorbed;
+  const d = amount - absorbed;
+  run.hp = Math.max(0, run.hp - d);
+  return d;
+}
+
+function lose(run: Run) {
+  run.screen = 'over';
+  log(run, 'Time for a long nap', { kind: 'lose' });
 }
 
 export const fmtMult = (s: Score) => (s.times === 1 ? `${s.mult}` : `${s.mult} × ${+s.times.toFixed(2)}`);
@@ -656,7 +697,18 @@ export function endTurn(run: Run): Fx[] {
       return fx;
     }
   }
-  const m = intentOf(run);
+  const hug = has(run, 'bear-hug') ? Math.floor(b.blk / 2) : 0;
+  if (hug) {
+    log(run, 'Bear Hug', { kind: 'play', dmg: hitEnemy(run, hug, fx) });
+    if (e.hp <= 0) {
+      winBattle(run);
+      return fx;
+    }
+  }
+  const raw = intentOf(run);
+  // Earmuffs: enemy debuffs last a turn less.
+  const muff = (n?: number) => (n && has(run, 'earmuffs') ? n - 1 : n);
+  const m: Intent = { ...raw, weak: muff(raw.weak), frail: muff(raw.frail), dim: muff(raw.dim) };
   const hpBefore = e.hp;
   if (m.str) e.str += m.str;
   if (m.blk) e.blk += m.blk;
@@ -664,6 +716,13 @@ export function endTurn(run: Run): Fx[] {
   if (m.weak) b.weak += m.weak;
   if (m.dim) b.dim += m.dim;
   if (m.frail) b.frail = (b.frail ?? 0) + m.frail;
+  const stolen = m.steal ? Math.min(run.gold, m.steal) : 0;
+  if (stolen) {
+    run.gold -= stolen;
+    e.stolen = (e.stolen ?? 0) + stolen;
+    fx.push({ target: 'player', text: `-${stolen} gold`, kind: 'info' });
+  }
+  if (m.spikes) e.spikes = (e.spikes ?? 0) + m.spikes;
   const shredded = m.shred ? b.blk : 0;
   if (m.shred) b.blk = 0;
   if (m.atk || m.pierce) {
@@ -684,9 +743,14 @@ export function endTurn(run: Run): Fx[] {
       if (has(run, 'thorn-bracer')) hitEnemy(run, 4, fx);
     }
     fx.push({ target: 'player', text: taken ? `-${taken}` : 'blocked', kind: taken ? 'dmg' : 'info' });
+    const leeched = m.leech ? Math.min(taken, e.max - e.hp) : 0;
+    if (leeched) {
+      e.hp += leeched;
+      fx.push({ target: 'enemy', text: `+${leeched}`, kind: 'heal' });
+    }
     const total = per * hits + (m.pierce ?? 0);
     const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `${m.pierce} through block` : '', shredded ? `shreds your ${shredded} block` : ''].filter(Boolean);
-    log(run, `${def.name} attacks`, { kind: 'enemy', sub: `${bits.join(', ')}${taken === total ? '' : taken ? `, ${total - taken} blocked` : ', all blocked'}`, dmg: taken });
+    log(run, `${def.name} attacks`, { kind: 'enemy', sub: `${bits.join(', ')}${taken === total ? '' : taken ? `, ${total - taken} blocked` : ', all blocked'}${leeched ? `, heals ${leeched}` : ''}`, dmg: taken });
   }
   const other: string[] = [];
   if (m.blk) other.push(`+${m.blk} block`);
@@ -696,18 +760,20 @@ export function endTurn(run: Run): Fx[] {
   if (m.dim) other.push('dims your sight');
   if (m.frail) other.push(`makes you frail for ${m.frail}`);
   if (m.shred && !m.atk && !m.pierce) other.push(shredded ? `shreds your ${shredded} block` : 'shreds your block');
+  if (stolen) other.push(`steals ${stolen} gold`);
+  if (m.spikes) other.push(`grows ${m.spikes} spikes`);
   if (other.length) log(run, def.name, { kind: 'enemy', sub: other.join(', ') });
   e.step++;
   if (run.hp <= 0) {
-    run.screen = 'over';
-    log(run, 'Time for a long nap', { kind: 'lose' });
+    lose(run);
     return fx;
   }
   if (e.hp <= 0) {
     winBattle(run);
     return fx;
   }
-  startTurn(run);
+  startTurn(run, false, fx);
+  if (e.hp <= 0) winBattle(run);
   return fx;
 }
 
@@ -725,7 +791,9 @@ function winBattle(run: Run) {
     run.hp += h;
     log(run, `Honey Jar heals ${h}`, { heal: h });
   }
-  const gold = Math.round(((b.boss ? 90 : b.elite ? 40 : 18) + randInt(run, 10)) * (1 + 0.25 * depthOf(run)) * (spicy(run, 2) ? 0.75 : 1)) + (has(run, 'lucky-coin') ? 8 : 0);
+  const back = b.enemy.stolen ?? 0;
+  if (back) log(run, `You get your ${back} gold back`);
+  const gold = Math.round(((b.boss ? 90 : b.elite ? 40 : 18) + randInt(run, 10)) * (1 + 0.25 * depthOf(run)) * (spicy(run, 2) ? 0.75 : 1)) + (has(run, 'lucky-coin') ? 8 : 0) + back;
   run.gold += gold;
   run.reward = {
     gold,
@@ -767,7 +835,9 @@ export function takeRewardCard(run: Run, i: number) {
 }
 
 export function takeRelic(run: Run, id: string) {
-  if (!has(run, id)) run.relics.push(id);
+  if (has(run, id)) return;
+  run.relics.push(id);
+  if (id === 'cozy-scarf') (run.max += 10), (run.hp += 10);
 }
 
 const price = (run: Run, p: number) => Math.round(p * (has(run, 'merchant-seal') ? 0.75 : 1) * (spicy(run, 6) ? 1.2 : 1));
@@ -1013,7 +1083,213 @@ export const EVENTS: EventDef[] = [
       { label: 'Leave it', run: () => 'You flick your tail and move on.' },
     ],
   },
+  {
+    id: 'mushrooms',
+    name: 'Glowing Mushrooms',
+    text: 'Little blue mushrooms glow along a damp pipe. They smell like toast.',
+    options: [
+      {
+        label: 'Eat one (60%: +6 max HP, or lose 8 HP)',
+        can: (r) => r.hp > 8,
+        run: (r) => {
+          if (rand(r) < 0.6) {
+            r.max += 6;
+            r.hp += 6;
+            note(r, { gains: [{ kind: 'max', v: 6 }] });
+            return 'Yum. You feel a little bigger.';
+          }
+          r.hp -= 8;
+          note(r, { gains: [{ kind: 'hp', v: -8 }] });
+          return 'Your tummy rumbles in a bad way.';
+        },
+      },
+      {
+        label: 'Pick them to sell (+25 gold)',
+        run: (r) => {
+          r.gold += 25;
+          note(r, { gains: [{ kind: 'gold', v: 25 }] });
+          return 'The peddler will love these.';
+        },
+      },
+    ],
+  },
+  {
+    id: 'mole',
+    name: 'Tidy Mole',
+    text: 'A mole in an apron is sweeping the tunnel. “Got anything you don’t need, dear?”',
+    options: [
+      {
+        label: 'Give away your 2 lowest plain cards',
+        can: (r) => r.deck.filter((c) => !c.mod).length >= 2 && r.deck.length > 10,
+        run: (r) => {
+          const out = lowest(r, 2);
+          const ids = out.map((c) => c.id);
+          r.deck = r.deck.filter((c) => !ids.includes(c.id));
+          note(r, { cards: out });
+          return 'She tucks them in her apron. Your deck feels lighter:';
+        },
+      },
+      {
+        label: 'Help her sweep (+20 gold)',
+        run: (r) => {
+          r.gold += 20;
+          note(r, { gains: [{ kind: 'gold', v: 20 }] });
+          return 'She pays you in shiny buttons that spend like gold.';
+        },
+      },
+    ],
+  },
+  {
+    id: 'cricket',
+    name: 'Cricket Busker',
+    text: 'A cricket fiddles a jolly tune under a grate. The notes bounce off the walls.',
+    options: [
+      {
+        label: 'Tip 20 gold: a random card gets Echo',
+        can: (r) => r.gold >= 20 && r.deck.some((c) => !c.mod),
+        run: (r) => {
+          r.gold -= 20;
+          const c = pick(r, r.deck.filter((d) => !d.mod));
+          c.mod = 'echo';
+          note(r, { cards: [c], gains: [{ kind: 'gold', v: -20 }] });
+          return 'The tune sticks to one of your cards:';
+        },
+      },
+      {
+        label: 'Dance along (+8 HP)',
+        run: (r) => {
+          note(r, { gains: [{ kind: 'hp', v: heal(r, 8) }] });
+          return 'You wiggle until you feel better.';
+        },
+      },
+    ],
+  },
+  {
+    id: 'swap',
+    name: 'Hamster Swap Meet',
+    text: 'A hamster has laid out trinkets on a hanky. “Swapsies? I only trade up.”',
+    options: [
+      {
+        label: 'Swap your oldest relic for a rarer one',
+        can: (r) => r.relics.length > 0,
+        run: (r) => {
+          const old = r.relics[0];
+          const from = relicById(old).rarity;
+          const id = randomRelic(r, from === 'common' ? 'uncommon' : 'rare');
+          if (!id) return 'The hamster has nothing you want.';
+          r.relics = r.relics.filter((x) => x !== old);
+          if (old === 'cozy-scarf') (r.max -= 10), (r.hp = Math.min(r.hp, r.max));
+          takeRelic(r, id);
+          if (r.event) r.event.relic = id;
+          return `You hand over your ${relicById(old).name}. The hamster gives you:`;
+        },
+      },
+      { label: 'No swapsies', run: () => 'The hamster stuffs everything back in its cheeks.' },
+    ],
+  },
+  {
+    id: 'guard',
+    name: 'Sleepy Rat Guard',
+    text: 'A rat guard snores on a crate of the Rat King’s coins.',
+    options: [
+      {
+        label: 'Tiptoe and grab some (70%: +45 gold, or lose 12 HP)',
+        can: (r) => r.hp > 12,
+        run: (r) => {
+          if (rand(r) < 0.7) {
+            r.gold += 45;
+            note(r, { gains: [{ kind: 'gold', v: 45 }] });
+            return 'Not a squeak. Your pockets jingle.';
+          }
+          r.hp -= 12;
+          note(r, { gains: [{ kind: 'hp', v: -12 }] });
+          return 'He wakes up and bonks you with his spoon.';
+        },
+      },
+      { label: 'Let him sleep', run: () => 'Shh. You creep past.' },
+    ],
+  },
+  {
+    id: 'shower',
+    name: 'Leaky Pipe',
+    text: 'Warm, clean water pours from a crack in a pipe. A perfect shower.',
+    options: [
+      {
+        label: 'Splash about (heal 25% of max HP)',
+        run: (r) => {
+          note(r, { gains: [{ kind: 'hp', v: heal(r, Math.round(r.max * 0.25)) }] });
+          return 'Squeaky clean and very fluffy.';
+        },
+      },
+      {
+        label: 'Drink deep (+4 max HP)',
+        run: (r) => {
+          r.max += 4;
+          r.hp += 4;
+          note(r, { gains: [{ kind: 'max', v: 4 }] });
+          return 'Fresh and cold. You feel sturdier.';
+        },
+      },
+    ],
+  },
+  {
+    id: 'hive',
+    name: 'Bee Hive',
+    text: 'A hive hangs from a pipe, dripping honey. The bees look busy and a bit cross.',
+    options: [
+      {
+        label: 'Reach in (lose 12 HP, find a relic)',
+        can: (r) => r.hp > 12,
+        run: (r) => {
+          r.hp -= 12;
+          note(r, { gains: [{ kind: 'hp', v: -12 }] });
+          const id = randomRelic(r, 'uncommon');
+          if (!id) return 'Stings, and nothing but wax.';
+          takeRelic(r, id);
+          if (r.event) r.event.relic = id;
+          return 'Ow, ow, ow. But stuck in the honey you find:';
+        },
+      },
+      {
+        label: 'Lick the drips (+6 HP)',
+        run: (r) => {
+          note(r, { gains: [{ kind: 'hp', v: heal(r, 6) }] });
+          return 'Sweet. The bees pretend not to notice.';
+        },
+      },
+    ],
+  },
+  {
+    id: 'snail',
+    name: 'Snail Library',
+    text: 'A very slow snail runs a very small library inside an old boot.',
+    options: [
+      {
+        label: 'Study card tricks: sharpen your 3 lowest cards (+3 each)',
+        run: (r) => {
+          const picked = lowest(r, 3, true);
+          picked.forEach((c) => (c.bonus += 3));
+          note(r, { cards: picked });
+          return 'Page by page, three cards get sharper:';
+        },
+      },
+      {
+        label: 'Read a picture book (+10 HP)',
+        run: (r) => {
+          note(r, { gains: [{ kind: 'hp', v: heal(r, 10) }] });
+          return 'A lovely story about a bear who finds honey.';
+        },
+      },
+    ],
+  },
 ];
+
+/** The n lowest-ranked cards (plain ones only, unless any), ties broken at random. */
+function lowest(r: Run, n: number, any = false) {
+  return shuffle(r, r.deck.filter((c) => any || !c.mod))
+    .sort((a, b) => a.r + a.bonus - (b.r + b.bonus))
+    .slice(0, n);
+}
 
 export function chooseEvent(run: Run, i: number) {
   const ev = run.event;
@@ -1053,6 +1329,8 @@ export interface Stats {
   bestSpice?: number;
   /** Goal ids completed (meta.ts GOALS). */
   goals?: string[];
+  /** Enemy ids beaten at least once (meta.ts naturalist goal). */
+  beaten?: string[];
   /** The spice level and backpack picked last time, offered again. */
   last?: { spice: number; pack: string };
 }

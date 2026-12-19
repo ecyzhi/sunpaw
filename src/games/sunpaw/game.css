@@ -109,10 +109,12 @@
   font-size: 14px;
 }
 
-/* title */
+/* title: fills the screen like the rest of the game */
 .ld-title {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--ld-hdr, 0px) - var(--ld-pt, 12px) - var(--ld-pb, 12px));
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -166,12 +168,31 @@
   letter-spacing: 0;
   margin-bottom: 12px;
 }
+.ld-title-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+.ld-title-tools .ld-icon-btn {
+  width: 40px;
+  height: 40px;
+}
 @media (max-width: 720px) {
   .ld-title {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 1fr) auto;
   }
   .ld-title-art {
-    min-height: 220px;
+    min-height: 200px;
+  }
+  /* on a phone the buttons sit over the picture */
+  .ld-title-tools .ld-icon-btn {
+    width: 44px;
+    height: 44px;
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
   }
 }
 
@@ -1038,15 +1059,15 @@ button.ld-intent {
 }
 
 /* ---------- the fight fills one screen ---------- */
-/* During a run the game fills the screen under the 64px sticky header (the
-   page drops its other content and keeps 8px above and below). The fight and
+/* The game fills the window (the page keeps --ld-pt above and --ld-pb below,
+   clear of the safe areas). The fight and
    the map stretch to fill it; if their content can't fit (a phone in
    landscape) the page scrolls instead of squashing it. */
 .ld.ld-fit {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  min-height: calc(100dvh - var(--ld-hdr, 65px) - var(--ld-pt, 8px) - var(--ld-pb, 8px));
+  min-height: calc(100dvh - var(--ld-hdr, 0px) - var(--ld-pt, 12px) - var(--ld-pb, 12px));
 }
 .ld-fit:not(.ld-fill) {
   align-content: start;
@@ -1535,7 +1556,7 @@ button.ld-intent {
     overscroll-behavior: none;
   }
   :root.ld-locked .ld.ld-fill {
-    height: calc(100dvh - var(--ld-hdr, 65px) - var(--ld-pt, 8px) - var(--ld-pb, 8px));
+    height: calc(100dvh - var(--ld-hdr, 0px) - var(--ld-pt, 12px) - var(--ld-pb, 12px));
     min-height: 0;
   }
   :root.ld-locked .ld-fight-main {
@@ -2073,9 +2094,26 @@ button.ld-intent {
 /* ---------- painted stage, moving sprites and paper rooms ---------- */
 
 /* the title is a framed felt illustration */
+/* The whole picture always shows (both Beru and the Rat King); the space
+   around it is a blurred, darkened copy so the art still fills its side. */
 .ld-title-art {
-  background: #1b242b url('./art/backgrounds/title.webp') center / cover no-repeat;
+  background: #1b242b;
   height: 100%;
+  isolation: isolate;
+}
+.ld-title-art::before,
+.ld-title-art::after {
+  content: '';
+  position: absolute;
+  background: url('./art/backgrounds/title.webp') center / cover no-repeat;
+}
+.ld-title-art::before {
+  inset: -24px;
+  filter: blur(20px) brightness(0.55) saturate(1.1);
+}
+.ld-title-art::after {
+  inset: 0;
+  background-size: contain;
 }
 .ld-logo {
   position: relative;
@@ -2518,6 +2556,36 @@ button.ld-intent {
   min-height: 44px;
   font-size: 14px;
 }
+.ld-theme-row {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ld-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--surface);
+}
+.ld-seg-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ld-seg-btn[aria-checked='true'] {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.ld-seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .ld-sound-row > span:first-child {
   flex: 0 0 7.5em;
 }
@@ -2592,7 +2660,7 @@ button.ld-intent {
 .ld-pri .ld-count {
   color: inherit;
 }
-.ld-legend {
+.ld-crown {
   /* sits beside the logo, outside its dashed underline */
   position: absolute;
   left: 100%;
@@ -2857,4 +2925,395 @@ button.ld-intent {
   .ld-toast {
     animation: none;
   }
+}
+
+/* ---------- HUD and room frames (UI overhaul) ---------- */
+
+/* HUD: each stat is a felt icon tucked over the left end of a soft pill. */
+.ld-hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.ld-hud-stat {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px 0 34px;
+  margin-left: 8px;
+  border-radius: 99px;
+  background: var(--paper-hi);
+  color: var(--paper-ink);
+  box-shadow: 0 2px 5px var(--paper-shadow), inset 0 0 0 1.5px var(--paper-edge);
+  font-family: var(--disp);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ld-hud-stat::after {
+  /* stitched seam just inside the pill */
+  content: '';
+  position: absolute;
+  inset: 3px 4px;
+  border-radius: 99px;
+  border: 1.5px dashed color-mix(in srgb, var(--paper-muted) 45%, transparent);
+  pointer-events: none;
+}
+.ld-hud-icon {
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.ld-hud-icon svg {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 3px var(--paper-shadow);
+}
+.ld-hud-stat.hp .ld-hud-icon svg {
+  color: var(--hp);
+}
+.ld-hud-stat.spice .ld-hud-icon svg {
+  color: var(--hp);
+}
+.ld-hud-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+.ld-hud-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+}
+.ld-hud-val .ld-max {
+  font-size: 13px;
+  color: var(--paper-muted);
+}
+.ld-hud-depth {
+  margin-right: 5px;
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+/* Health: a thin bar along the bottom of the pill. */
+.ld-hud-bar {
+  position: absolute;
+  left: 30px;
+  right: 12px;
+  bottom: 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--hp) var(--v), color-mix(in srgb, var(--hp) 18%, transparent) var(--v));
+}
+.ld-hud-stat.hp .ld-hud-val {
+  transform: translateY(-2px);
+}
+.ld-top {
+  min-height: 44px;
+}
+.ld-top .ld-deck-btn .ld-hud-art {
+  width: 30px;
+  height: 30px;
+  margin: -6px -2px -6px -4px;
+}
+@media (max-width: 520px) {
+  .ld-hud {
+    gap: 4px;
+  }
+  .ld-hud-stat {
+    height: 30px;
+    padding: 0 8px 0 26px;
+    margin-left: 6px;
+    font-size: 15px;
+  }
+  .ld-hud-icon {
+    left: -8px;
+    width: 34px;
+    height: 34px;
+  }
+  .ld-hud-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .ld-hud-bar {
+    left: 22px;
+    right: 8px;
+    bottom: 4px;
+  }
+  .ld-hud-val .ld-max {
+    display: none;
+  }
+}
+
+/* Rooms: an illustrated scene beside (desktop) or above (phone) the paper panel. */
+.ld-roomx {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+  gap: 14px;
+  align-items: stretch;
+  min-height: 0;
+}
+.ld-scene {
+  position: relative;
+  margin: 0;
+  min-height: 300px;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #1b242b;
+  background-image: var(--scene, none);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 4px var(--paper-hi), 0 6px 14px var(--paper-shadow);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ld-scene::before {
+  /* the same warm vignette and drifting dust as the fight stage */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 110%, rgba(0, 0, 0, 0.35), transparent 60%),
+    radial-gradient(60% 50% at 50% 0%, rgba(255, 205, 120, 0.12), transparent 70%);
+}
+.ld-scene-sprite {
+  position: absolute;
+  left: 50%;
+  bottom: 54px;
+  width: min(42%, 220px);
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  animation: ld-breathe 3.6s ease-in-out infinite;
+}
+.ld-ribbon {
+  position: relative;
+  z-index: 2;
+  margin: 0 0 14px;
+  padding: 10px 56px 16px;
+  min-width: min(70%, 320px);
+  max-width: 92%;
+  text-align: center;
+  color: #4a2f12;
+  background: url('./art/ui/ui-banner.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+}
+.ld-ribbon h3 {
+  margin: 0;
+  font-family: var(--disp);
+  font-weight: 800;
+  font-size: clamp(22px, 3.2vw, 32px);
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+.ld-roomx .ld-room {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 2.4vw, 26px);
+}
+.ld-room-sub {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0 0 6px;
+}
+.ld-room-sub .ld-gain {
+  margin-right: 6px;
+}
+.ld-roomx .ld-room > .ld-row:last-child {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.ld-roomx .ld-choice {
+  min-height: 76px;
+  padding: 16px 18px;
+  font-size: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 3px 7px var(--paper-shadow), inset 0 0 0 1.5px var(--paper-edge);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.ld-roomx .ld-choice:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px var(--paper-shadow), inset 0 0 0 2px var(--accent);
+}
+.ld-roomx .ld-choices {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ld-room-shop .ld-scene-sprite {
+  left: 78%;
+  width: min(28%, 170px);
+  bottom: 18%;
+}
+@media (max-width: 860px) {
+  .ld-roomx {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 10px;
+  }
+  .ld-scene {
+    min-height: 0;
+    height: clamp(170px, 30dvh, 300px);
+  }
+  .ld-ribbon {
+    margin-bottom: 8px;
+    padding: 6px 44px 12px;
+  }
+  .ld-scene-sprite {
+    bottom: 40px;
+    width: min(30%, 150px);
+  }
+  .ld-room-shop .ld-scene-sprite {
+    width: min(24%, 120px);
+    bottom: 22%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-scene-sprite {
+    animation: none;
+  }
+}
+
+/* Fight nameplates: a felt tag for the name and a thicker, framed health bar. */
+.ld-stage .ld-name {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 3px 12px 4px;
+  border-radius: 99px;
+  font-size: 15px;
+  background: rgba(36, 24, 14, 0.62);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 228, 175, 0.35);
+  text-shadow: none;
+}
+.ld-stage .ld-hp {
+  width: min(180px, 92%);
+  height: 12px;
+  border-radius: 7px;
+  margin-top: 4px;
+  background: rgba(20, 12, 6, 0.55);
+  box-shadow: 0 0 0 2px rgba(251, 246, 234, 0.9), 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.ld-stage .ld-hp .ld-hp-fill {
+  background: linear-gradient(var(--hp), color-mix(in srgb, var(--hp) 75%, #000));
+  border-radius: 7px;
+}
+.ld-stage .ld-hp .ld-hp-lag {
+  border-radius: 7px;
+}
+.ld-stage .ld-ent-stats {
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (max-width: 520px) {
+  .ld-stage .ld-name {
+    font-size: 13px;
+    padding: 2px 9px 3px;
+  }
+  .ld-stage .ld-hp {
+    height: 10px;
+  }
+}
+
+/* Felt buttons and panels: 9-slice the ComfyUI felt patches so the stitched
+   edges keep their size at any button or panel size. */
+.ld .ld-btn {
+  border: 0 solid transparent;
+  border-image: url('./art/ui/ui-panel.webp') 90 fill / 14px stretch;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 2px var(--paper-shadow));
+  transition: transform 0.12s, filter 0.12s;
+}
+.ld .ld-btn.ld-pri {
+  border-image: url('./art/ui/ui-button.webp') 48% 80 fill / 50% 20px stretch;
+  background: transparent;
+  color: #3f2a08;
+}
+.ld .ld-btn:hover:not(:disabled) {
+  background: transparent;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 4px var(--paper-shadow)) brightness(1.04);
+}
+.ld .ld-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: drop-shadow(0 1px 1px var(--paper-shadow));
+}
+.ld .ld-btn:disabled {
+  filter: saturate(0.4) opacity(0.6);
+}
+.ld .ld-btn.ld-ghost {
+  border-image: none;
+  filter: none;
+}
+/* A lighter paper wash inside the stitching keeps the text crisp on the fuzzy felt. */
+.ld-roomx .ld-room::before,
+.ld-fight .ld-side::before,
+.ld-map-panel::before {
+  content: '';
+  position: absolute;
+  inset: 18px;
+  z-index: -1;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper-hi) 70%, transparent);
+}
+.ld-roomx .ld-room {
+  position: relative;
+  isolation: isolate;
+  border-image: url('./art/ui/ui-panel.webp') 90 fill / 26px stretch;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  filter: drop-shadow(0 6px 10px var(--paper-shadow));
+  padding: clamp(22px, 3vw, 34px);
+}
+
+/* The fight's side panel and the map sit on the same stitched felt. */
+.ld-fight .ld-side,
+.ld-map-panel {
+  position: relative;
+  isolation: isolate;
+  border-image: url('./art/ui/ui-panel.webp') 90 fill / 22px stretch;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  filter: drop-shadow(0 6px 10px var(--paper-shadow));
+}
+.ld-fight .ld-side::before,
+.ld-map-panel::before {
+  inset: 14px;
+  border-radius: 12px;
+}
+.ld-fight .ld-side {
+  padding: 18px 20px;
+}
+.ld-map-panel {
+  padding: 18px 20px !important;
+}
+.ld-roomx .ld-room {
+  font-size: 16px;
+}
+.ld-stage .ld-ent-stats {
+  padding: 1px 10px;
+  margin-top: 3px;
+  border-radius: 99px;
+  background: rgba(36, 24, 14, 0.55);
 }

@@ -46,6 +46,7 @@ import {
 import { Icon, iconPath } from './icons';
 import { beruArt, EnemySprite, PeddlerSprite, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
+import { ROOMS, UI, type RoomArt } from './ui-art';
 import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource-variable/fredoka';
@@ -81,6 +82,7 @@ export default function Sunpaw() {
   const [battleEnding, setBattleEnding] = useState(false);
   const [snd, setSnd] = useState<SoundSettings>(() => loadSoundSettings());
   const [showSettings, setShowSettings] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const runRef = useRef(run);
   runRef.current = run;
   const floatKey = useRef(0);
@@ -125,13 +127,9 @@ export default function Sunpaw() {
     [],
   );
 
-  // During a run the game fills the screen: the page hides its breadcrumb,
-  // How to play, questions and footer (see the page's styles).
   const inRun = playing && !!run;
   useEffect(() => {
-    document.documentElement.classList.toggle('ld-playing', inRun);
     if (inRun) window.scrollTo({ top: 0 });
-    return () => document.documentElement.classList.remove('ld-playing');
   }, [inRun]);
 
   // In portrait the fight and the map fit exactly, so the page doesn't scroll at all.
@@ -142,37 +140,9 @@ export default function Sunpaw() {
     return () => document.documentElement.classList.remove('ld-locked');
   }, [locked]);
 
-  // Full screen: hides the site header too, and asks the browser for real
-  // full screen where it allows it (not on iPhone, where the CSS alone applies).
-  const [focus, setFocus] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem('sunpaw:focus') === '1');
-  useEffect(() => {
-    document.documentElement.classList.toggle('ld-focus', inRun && focus);
-    try {
-      localStorage.setItem('sunpaw:focus', focus ? '1' : '0');
-    } catch {}
-    return () => document.documentElement.classList.remove('ld-focus');
-  }, [inRun, focus]);
-  useEffect(() => {
-    // Leaving browser full screen with Esc or a gesture leaves focus mode too.
-    const on = () => !document.fullscreenElement && setFocus((f) => (f && fsAsked.current ? false : f));
-    document.addEventListener('fullscreenchange', on);
-    return () => document.removeEventListener('fullscreenchange', on);
-  }, []);
-  const fsAsked = useRef(false);
-  function toggleFocus() {
-    const next = !focus;
-    setFocus(next);
-    const el = document.documentElement;
-    if (next && el.requestFullscreen && !document.fullscreenElement) {
-      fsAsked.current = true;
-      el.requestFullscreen().catch(() => (fsAsked.current = false));
-    } else if (!next && document.fullscreenElement) {
-      fsAsked.current = false;
-      document.exitFullscreen().catch(() => {});
-    }
-  }
-
-
+  // The page is already all game; full screen also hides the browser's own bars,
+  // where the browser allows it (not on iPhone, whose Safari has no full screen for pages).
+  const fs = useFullscreen();
 
   /** Apply a rule from engine.ts to a copy of the run. */
   function act(fn: (r: Run) => Fx[] | void) {
@@ -296,13 +266,19 @@ export default function Sunpaw() {
 
   if (!playing || !run) {
     return (
-      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)}>
+      <Title run={run} stats={stats} fs={fs} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)} onHelp={() => setShowHelp(true)}>
         {showGallery && <Gallery run={run} stats={stats} onClose={() => setShowGallery(false)} />}
         {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
         {setup && <RunSetup mode={setup} stats={stats} replaces={!!run} onStart={beginRun} onClose={() => setSetup(null)} />}
         {showSettings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
+            <ThemePanel />
             <SoundPanel snd={snd} setSnd={setSnd} />
+          </Modal>
+        )}
+        {showHelp && (
+          <Modal title="How to play" onClose={() => setShowHelp(false)}>
+            <HelpPanel />
           </Modal>
         )}
       </Title>
@@ -323,31 +299,25 @@ export default function Sunpaw() {
   return (
     <div className={`ld ld-fit${inBattle || run.screen === 'map' ? ' ld-fill' : ''}`} ref={topRef}>
       <div className="ld-top">
-        <div className="ld-stats">
-          <span className="ld-stat" title="Health">
-            <Icon name="heart" size={15} />
+        <div className="ld-hud">
+          <HudStat icon="heart" art="hud-heart" label={`Health ${run.hp} of ${run.max}`} cls="hp">
             <b>{run.hp}</b>
             <span className="ld-max">/{run.max}</span>
-          </span>
-          <span className="ld-stat" title="Gold">
-            <Icon name="gold" size={15} />
+            <i className="ld-hud-bar" style={{ '--v': `${(100 * run.hp) / run.max}%` } as CSSProperties} />
+          </HudStat>
+          <HudStat icon="gold" art="hud-coin" label={`${run.gold} gold`} cls="gold">
             <b>{run.gold}</b>
-          </span>
-          {spiceOf(run) > 0 && (
-            <span className="ld-stat ld-spice-stat" title={`Spice ${spiceOf(run)}`} aria-label={`Spice ${spiceOf(run)}`}>
-              <Icon name="pepper" size={15} />
-              <b>{spiceOf(run)}</b>
-            </span>
-          )}
-          {isEndless(run) && (
-            <span className="ld-stat" title={`Endless: depth ${depthOf(run) + 1}`}>
-              D<b>{depthOf(run) + 1}</b>
-            </span>
-          )}
-          <span className="ld-stat" title={`Floor ${floorOf(run) || 0} of ${FLOORS}`}>
-            F<b>{floorOf(run) || 0}</b>
+          </HudStat>
+          <HudStat icon="lantern" art="hud-floor" label={isEndless(run) ? `Endless depth ${depthOf(run) + 1}, floor ${floorOf(run) || 0} of ${FLOORS}` : `Floor ${floorOf(run) || 0} of ${FLOORS}`} cls="floor">
+            {isEndless(run) && <span className="ld-hud-depth">D{depthOf(run) + 1}</span>}
+            <b>{floorOf(run) || 0}</b>
             <span className="ld-max">/{FLOORS}</span>
-          </span>
+          </HudStat>
+          {spiceOf(run) > 0 && (
+            <HudStat icon="pepper" art="hud-spice" label={`Spice ${spiceOf(run)}`} cls="spice">
+              <b>{spiceOf(run)}</b>
+            </HudStat>
+          )}
         </div>
         <div className="ld-top-actions">
           <button
@@ -359,7 +329,7 @@ export default function Sunpaw() {
             }}
             aria-label={pile ? `Your deck: ${pile.left} of ${run.deck.length} cards left to draw` : `Your deck, ${run.deck.length} cards`}
           >
-            <Icon name="deck" size={17} />
+            {UI['hud-deck'] ? <img className="ld-hud-art" src={UI['hud-deck']} alt="" width={40} height={40} draggable={false} /> : <Icon name="deck" size={17} />}
             <span className="mono">{pile ? `${pile.left}/${run.deck.length}` : run.deck.length}</span>
           </button>
           <button
@@ -545,37 +515,28 @@ export default function Sunpaw() {
             </span>
           </button>
           <details className="ld-help">
-            <summary>Sound</summary>
+            <summary>Settings</summary>
+            <ThemePanel />
             <SoundPanel snd={snd} setSnd={setSnd} />
           </details>
           <details className="ld-help">
             <summary>How to play</summary>
-            <ol className="ld-help-steps">
-              {steps.map((st) => (
-                <li key={st.title}>
-                  <b>{st.title}.</b> {st.body}
-                </li>
-              ))}
-            </ol>
-            {faqs.map((f) => (
-              <details key={f.q} className="ld-help-q">
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
+            <HelpPanel />
           </details>
           <div className="ld-row">
-            <button
-              type="button"
-              className="ld-btn"
-              onClick={() => {
-                setConfirmQuit(false);
-                toggleFocus();
-              }}
-            >
-              <Icon name={focus ? 'shrink' : 'expand'} size={16} />
-              {focus ? 'Exit full screen' : 'Full screen'}
-            </button>
+            {fs.can && (
+              <button
+                type="button"
+                className="ld-btn"
+                onClick={() => {
+                  setConfirmQuit(false);
+                  fs.toggle();
+                }}
+              >
+                <Icon name={fs.on ? 'shrink' : 'expand'} size={16} />
+                {fs.on ? 'Exit full screen' : 'Full screen'}
+              </button>
+            )}
             <button
               type="button"
               className="ld-btn"
@@ -605,6 +566,41 @@ export default function Sunpaw() {
   );
 }
 
+/* ---------- HUD and room frames ---------- */
+
+/** One stat on the HUD: a felt icon (or the line icon until the art exists) beside its value. */
+function HudStat({ icon, art, label, cls, children }: { icon: string; art: string; label: string; cls: string; children: ReactNode }) {
+  return (
+    <span className={`ld-hud-stat ${cls}`} title={label} aria-label={label} role="img">
+      <span className="ld-hud-icon" aria-hidden="true">
+        {UI[art] ? <img className="ld-hud-art" src={UI[art]} alt="" width={64} height={64} draggable={false} /> : <Icon name={icon} size={18} />}
+      </span>
+      <span className="ld-hud-val" aria-hidden="true">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** A room: its illustrated scene with the name on a felt ribbon, and the paper panel with what you can do there. */
+function RoomFrame({ art, title, sub, sprite, children, cls = '' }: { art: RoomArt; title: string; sub?: ReactNode; sprite?: ReactNode; children: ReactNode; cls?: string }) {
+  const src = ROOMS[art];
+  return (
+    <div className={`ld-roomx ld-room-${art} ${cls}`}>
+      <figure className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined}>
+        {sprite && <span className="ld-scene-sprite ld-sprite">{sprite}</span>}
+        <figcaption className="ld-ribbon">
+          <h3>{title}</h3>
+        </figcaption>
+      </figure>
+      <section className="ld-panel ld-room">
+        {sub && <p className="ld-room-sub">{sub}</p>}
+        {children}
+      </section>
+    </div>
+  );
+}
+
 /* ---------- title ---------- */
 
 function SunPawMark() {
@@ -624,17 +620,25 @@ function SunPawMark() {
   );
 }
 
-function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; children?: ReactNode }) {
+function Title({ run, stats, fs, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; fs: Fullscreen; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
   const legend = goalsDone(stats).has('spice10');
   return (
     <div className="ld ld-title">
       <div className="ld-title-art" role="img" aria-label="Beru the baby sun bear facing the Rat King across a golden-lit sewer." />
+      <div className="ld-title-tools">
+        <ThemeButton />
+        {fs.can && (
+          <button type="button" className="ld-icon-btn" onClick={fs.toggle} aria-label={fs.on ? 'Exit full screen' : 'Full screen'} title={fs.on ? 'Exit full screen' : 'Full screen'}>
+            <Icon name={fs.on ? 'shrink' : 'expand'} size={18} />
+          </button>
+        )}
+      </div>
       <div className="ld-title-body">
         <h2 className="ld-logo">
           Sunpaw
           <SunPawMark />
           {legend && (
-            <span className="ld-legend" title="Sun bear legend: you beat spice 10">
+            <span className="ld-crown" title="Sun bear legend: you beat spice 10">
               <Icon name="crown" size={26} title="Sun bear legend" />
             </span>
           )}
@@ -661,6 +665,9 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, o
           </button>
           <button type="button" className="ld-btn" onClick={onGallery}>
             Gallery
+          </button>
+          <button type="button" className="ld-btn" onClick={onHelp}>
+            How to play
           </button>
           <button type="button" className="ld-btn" onClick={onSettings}>
             Settings
@@ -1864,12 +1871,18 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
   const [picked, setPicked] = useState<number | null>(null);
   const pickedCard = picked === null ? null : rw.cards[picked];
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">{rw.nextDepth ? 'The Rat King runs off' : 'You win'}</h3>
-      <p className="ld-muted">
-        You found {rw.gold} gold.
-        {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
-      </p>
+    <RoomFrame
+      art="reward"
+      title={rw.nextDepth ? 'The Rat King runs off' : 'You win!'}
+      sub={
+        <>
+          <span className="ld-gain gold mono">
+            <Icon name="gold" size={16} />+{rw.gold} gold
+          </span>
+          {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
+        </>
+      }
+    >
       {rw.relic && (
         <>
           <h4>Relic</h4>
@@ -1915,19 +1928,14 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
           </>
         )}
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
 function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => void }) {
   const s = run.shop!;
   return (
-    <section className="ld-panel ld-room">
-      <span className="ld-peddler ld-sprite">
-        <PeddlerSprite />
-      </span>
-      <h3 className="ld-room-title">Raccoon Peddler</h3>
-      <p className="ld-muted">“Shiny things, fresh from the drains. Everything’s for sale.” You have {run.gold} gold.</p>
+    <RoomFrame art="shop" title="Raccoon Peddler" sprite={<PeddlerSprite />} sub={<>“Shiny things, fresh from the drains. Everything’s for sale.”</>}>
       <h4>Cards</h4>
       <div className="ld-picks">
         {s.items.map((it, i) =>
@@ -1973,7 +1981,7 @@ function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => 
           Leave
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -2019,9 +2027,7 @@ function Outcome({ gains, cards, relic }: { gains?: Gain[]; cards?: Card[]; reli
 function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () => void }) {
   const c = run.camp!;
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">Nap spot</h3>
-      <p className="ld-muted">A dry, warm corner by a boiler pipe. Choose one.</p>
+    <RoomFrame art="camp" title="Nap spot" sub="A dry, warm corner by a boiler pipe. Choose one.">
       {!c.done ? (
         <div className="ld-choices">
           <button type="button" className="ld-choice" onClick={() => act(rest)} disabled={run.hp >= run.max}>
@@ -2046,7 +2052,7 @@ function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () =
           {c.done ? 'Continue' : 'Move on'}
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -2054,9 +2060,7 @@ function EventView({ run, act }: { run: Run; act: Act }) {
   const ev = run.event!;
   const def = EVENTS.find((e) => e.id === ev.id)!;
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">{def.name}</h3>
-      <p className="ld-muted">{def.text}</p>
+    <RoomFrame art="event" title={def.name} sub={def.text}>
       {!ev.result ? (
         <div className="ld-choices">
           {def.options.map((o, i) => (
@@ -2076,16 +2080,14 @@ function EventView({ run, act }: { run: Run; act: Act }) {
           </div>
         </>
       )}
-    </section>
+    </RoomFrame>
   );
 }
 
 function TreasureView({ run, act }: { run: Run; act: Act }) {
   const t = run.treasure!;
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">Honey pot</h3>
-      <p className="ld-muted">An old chest, its lock long rusted through.</p>
+    <RoomFrame art="treasure" title="Honey pot" sub="An old chest, its lock long rusted through.">
       {t.relic ? (
         <RelicCard id={t.relic}>
           <button type="button" className="ld-btn ld-pri" disabled={t.taken} onClick={() => act((r) => { takeRelic(r, t.relic!); r.treasure!.taken = true; })}>
@@ -2100,7 +2102,7 @@ function TreasureView({ run, act }: { run: Run; act: Act }) {
           Continue
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -2226,15 +2228,18 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
   // Beating the Rat King on the highest unlocked level opens the next one.
   const nextSpice = won && spice + 1 === spiceUnlocked(stats) ? spice + 1 : 0;
   return (
-    <section className="ld-panel ld-room ld-end">
-      <h3 className="ld-room-title">{won ? 'The Rat King runs off' : 'Time for a long nap'}</h3>
-      <p className="ld-muted">
-        {won
+    <RoomFrame
+      art={won ? 'won' : 'over'}
+      cls="ld-end"
+      title={won ? 'The Rat King runs off' : 'Time for a long nap'}
+      sub={
+        won
           ? 'The Rat King drops his crown and scurries off down a drain. You carry the town’s honey back up into the light, and you get the first spoonful.'
           : isEndless(run)
             ? `The endless run ends at ${endlessLabel(totalFloor(run))}: ${totalFloor(run)} floors down.`
-            : `The run ends on floor ${floorOf(run)}. The next run starts from the top with a fresh deck.`}
-      </p>
+            : `The run ends on floor ${floorOf(run)}. The next run starts from the top with a fresh deck.`
+      }
+    >
       <dl className="ld-summary mono">
         <div>
           <dt>{isEndless(run) ? 'floors down' : 'floor'}</dt>
@@ -2286,7 +2291,7 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
           Title screen
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -2328,6 +2333,102 @@ function SoundPanel({ snd, setSnd }: { snd: SoundSettings; setSnd: (s: SoundSett
       {slider('sfx', 'Sound effects')}
       {slider('music', 'Music')}
     </div>
+  );
+}
+
+/* ---------- full screen, theme and help ---------- */
+
+type Fullscreen = { can: boolean; on: boolean; toggle: () => void };
+
+/** Browser full screen for the whole page, kept in step when the player leaves it with Esc or a gesture. */
+function useFullscreen(): Fullscreen {
+  const [on, setOn] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const can = typeof document !== 'undefined' && !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+  const toggle = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  return { can, on, toggle };
+}
+
+type ThemePref = 'system' | 'light' | 'dark';
+type ThemeWindow = Window & { __setTheme?: (t: ThemePref) => void; __themePref?: () => ThemePref };
+
+/** The theme the page's inline script applies (see Base.astro): a saved choice, or the system setting. */
+function useTheme(): [ThemePref, 'light' | 'dark', (t: ThemePref) => void] {
+  const w = (typeof window !== 'undefined' ? window : {}) as ThemeWindow;
+  const read = (): ThemePref => w.__themePref?.() ?? 'system';
+  const shown = () => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  const [pref, setPref] = useState<ThemePref>(read);
+  const [now, setNow] = useState<'light' | 'dark'>(shown);
+  useEffect(() => {
+    const sync = () => {
+      setPref(read());
+      setNow(shown());
+    };
+    window.addEventListener('themechange', sync);
+    return () => window.removeEventListener('themechange', sync);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return [pref, now, (t) => w.__setTheme?.(t)];
+}
+
+/** One tap swaps light and dark (and remembers it); the Settings panel can go back to following the system. */
+function ThemeButton() {
+  const [, now, set] = useTheme();
+  const next = now === 'light' ? 'dark' : 'light';
+  return (
+    <button type="button" className="ld-icon-btn" onClick={() => set(next)} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}>
+      <Icon name={now === 'light' ? 'sun' : 'moon'} size={18} />
+    </button>
+  );
+}
+
+function ThemePanel() {
+  const [pref, , set] = useTheme();
+  const opts: [ThemePref, string][] = [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+  ];
+  return (
+    <div className="ld-sound-row ld-theme-row">
+      <span>
+        <b>Theme</b>
+      </span>
+      <div className="ld-seg" role="radiogroup" aria-label="Theme">
+        {opts.map(([id, label]) => (
+          <button key={id} type="button" role="radio" aria-checked={pref === id} className="ld-seg-btn" onClick={() => set(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HelpPanel() {
+  return (
+    <>
+      <ol className="ld-help-steps">
+        {steps.map((st) => (
+          <li key={st.title}>
+            <b>{st.title}.</b> {st.body}
+          </li>
+        ))}
+      </ol>
+      {faqs.map((f) => (
+        <details key={f.q} className="ld-help-q">
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </>
   );
 }
 

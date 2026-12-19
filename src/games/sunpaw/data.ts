@@ -53,6 +53,8 @@ export interface RelicDef {
   text: string;
   rarity: Rarity;
   icon: string;
+  /** The goal (meta.ts) that adds this relic to the pool. Relics without one are always in it. */
+  unlock?: string;
 }
 
 export const RELICS: RelicDef[] = [
@@ -76,6 +78,12 @@ export const RELICS: RelicDef[] = [
   { id: 'hunter-mark', name: 'Pounce', text: 'The first hand of each fight scores ×2.', rarity: 'rare', icon: 'target' },
   { id: 'lantern-oil', name: 'Big Paws', text: 'Hold 9 cards instead of 8.', rarity: 'rare', icon: 'drop' },
   { id: 'war-drum', name: 'Zoomies', text: '+1 hand to play each turn.', rarity: 'rare', icon: 'drum' },
+  // Unlocked by goals (see meta.ts).
+  { id: 'honey-jar', name: 'Honey Jar', text: 'Heal 5 HP after each fight.', rarity: 'common', icon: 'jar', unlock: 'elite' },
+  { id: 'night-light', name: 'Night Light', text: 'Rune cards add +4 to the base when they score.', rarity: 'common', icon: 'bulb', unlock: 'king' },
+  { id: 'piggy-bank', name: 'Piggy Bank', text: '+1 multiplier for every 50 gold you hold (up to +5).', rarity: 'uncommon', icon: 'piggy', unlock: 'gold' },
+  { id: 'quick-paws', name: 'Quick Paws', text: '+1 hand to play on the first turn of each fight.', rarity: 'uncommon', icon: 'bolt', unlock: 'quick' },
+  { id: 'clover', name: 'Four-leaf Clover', text: 'Four of a kind scores ×2.', rarity: 'rare', icon: 'clover', unlock: 'four' },
 ];
 
 export const relicById = (id: string) => RELICS.find((r) => r.id === id)!;
@@ -121,3 +129,38 @@ export const ENEMIES: EnemyDef[] = [
 ];
 
 export const enemyById = (id: string) => ENEMIES.find((e) => e.id === id)!;
+
+/** Starting backpacks: the deck, relic and gold a run begins with. */
+export interface BackpackDef {
+  id: string;
+  name: string;
+  text: string;
+  /** The goal (meta.ts) that unlocks it. */
+  unlock?: string;
+}
+
+export const BACKPACKS: BackpackDef[] = [
+  { id: 'classic', name: 'School bag', text: '40 cards (1 to 10 in each suit), a random common relic and 60 gold.' },
+  { id: 'picnic', name: 'Picnic basket', text: 'The 40 cards, 3 of them with a random enhancement. A random common relic and 20 gold.', unlock: 'win' },
+  { id: 'tidy', name: 'Tidy pouch', text: 'Only the 3s to 10s: 32 cards. No relic, 30 gold and 10 less max HP.', unlock: 'deep' },
+  { id: 'shiny', name: 'Shiny satchel', text: 'The 40 cards, a random common relic and a random uncommon one, but no gold.', unlock: 'spice3' },
+];
+
+/**
+ * Spice levels: a difficulty ladder unlocked one step at a time by beating the
+ * Rat King. Each level adds its rule on top of every level below it.
+ */
+export const SPICE: { name: string; text: string }[] = [
+  { name: 'Mild', text: 'The sewers as they are.' },
+  { name: 'Grumpy pests', text: 'Enemies have 10% more HP.' },
+  { name: 'Light purse', text: 'Fights give 25% less gold.' },
+  { name: 'Bossy elites', text: 'Elites have 20% more HP and +2 strength.' },
+  { name: 'Sore paws', text: 'Start with 10 less max HP.' },
+  { name: 'Short naps', text: 'Napping heals 20% of max HP instead of 30%.' },
+  { name: 'Greedy peddler', text: 'The peddler’s prices are 20% higher.' },
+  { name: 'Sharp teeth', text: 'Every enemy has +1 strength.' },
+  { name: 'Slim pickings', text: 'Card rewards offer 2 cards instead of 3.' },
+  { name: 'Royal guard', text: 'The Rat King has 25% more HP.' },
+  { name: 'Tired paws', text: '1 fewer discard each turn.' },
+];
+export const MAX_SPICE = SPICE.length - 1;

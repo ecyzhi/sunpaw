@@ -8,6 +8,8 @@ import {
   HANDS,
   RELICS,
   enemyById,
+  type RelicDef,
+  MAX_SPICE,
   type HandName,
   type Intent,
   type Mod,
@@ -134,6 +136,16 @@ export interface Run {
   mode?: 'story' | 'endless';
   /** Endless mode: how many dungeons have been cleared (0 on the first). */
   depth?: number;
+  /** Spice level (difficulty), 0 to MAX_SPICE. Older saves don't have it (0). */
+  spice?: number;
+  /** Starting backpack id (data.ts BACKPACKS). */
+  pack?: string;
+  /** Unlockable relics that were unlocked when the run began, so they can appear. */
+  extras?: string[];
+  /** How many times each poker hand was played this run. */
+  hands?: Partial<Record<HandName, number>>;
+  /** Goals completed during this run, shown on the end screen. */
+  goals?: string[];
 }
 
 export const FLOORS = 12;
@@ -164,18 +176,35 @@ function shuffle<T>(run: Run, a: T[]): T[] {
 
 export const has = (run: Run, relic: string) => run.relics.includes(relic);
 
+export const spiceOf = (run: Run) => run.spice ?? 0;
+/** True when the run's spice level includes level n's rule. */
+const spicy = (run: Run, n: number) => spiceOf(run) >= n;
+
+/** Relics that can turn up in this run: unlockable ones only once unlocked. */
+const inPool = (run: Run, r: RelicDef) => !r.unlock || (run.extras ?? []).includes(r.id);
+
+export interface RunOptions {
+  spice?: number;
+  pack?: string;
+  /** Unlocked relic ids (from the profile). */
+  extras?: string[];
+}
+
 export const isEndless = (run: Run) => run.mode === 'endless';
 export const depthOf = (run: Run) => run.depth ?? 0;
 /** Floors gone down across every dungeon of an endless run (the floor in story mode). */
 export const totalFloor = (run: Run) => depthOf(run) * FLOORS + floorOf(run);
 
-export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story'): Run {
+export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story', opts: RunOptions = {}): Run {
+  const spice = Math.max(0, Math.min(MAX_SPICE, opts.spice ?? 0));
+  const pack = opts.pack ?? 'classic';
+  const hp = START_HP - (spice >= 4 ? 10 : 0) - (pack === 'tidy' ? 10 : 0);
   const run: Run = {
     v: 1,
     rng: seed | 0,
-    hp: START_HP,
-    max: START_HP,
-    gold: 60,
+    hp,
+    max: hp,
+    gold: pack === 'picnic' ? 20 : pack === 'tidy' ? 30 : pack === 'shiny' ? 0 : 60,
     deck: [],
     nextId: 0,
     relics: [],
@@ -187,10 +216,17 @@ export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story'): 
     best: 0,
     mode,
     depth: 0,
+    spice,
+    pack,
+    extras: opts.extras ?? [],
+    hands: {},
+    goals: [],
   };
   for (const s of ['blade', 'shield', 'herb', 'rune'] as Suit[])
-    for (let r = 1; r <= 10; r++) run.deck.push({ id: run.nextId++, s, r, bonus: 0 });
-  run.relics.push(pick(run, RELICS.filter((r) => r.rarity === 'common')).id);
+    for (let r = pack === 'tidy' ? 3 : 1; r <= 10; r++) run.deck.push({ id: run.nextId++, s, r, bonus: 0 });
+  if (pack === 'picnic') for (const c of shuffle(run, run.deck.slice()).slice(0, 3)) c.mod = pick(run, MOD_LIST);
+  if (pack !== 'tidy') run.relics.push(pick(run, RELICS.filter((r) => r.rarity === 'common' && inPool(run, r))).id);
+  if (pack === 'shiny') run.relics.push(pick(run, RELICS.filter((r) => r.rarity === 'uncommon' && inPool(run, r))).id);
   run.map = makeMap(run);
   return run;
 }
@@ -315,8 +351,8 @@ export function enterNode(run: Run, id: number) {
 /* ---------- battle ---------- */
 
 export const handSize = (run: Run) => HAND_SIZE + (has(run, 'lantern-oil') ? 1 : 0);
-const playsPerTurn = (run: Run) => 2 + (has(run, 'war-drum') ? 1 : 0);
-const discsPerTurn = (run: Run) => 2 + (has(run, 'old-map') ? 1 : 0);
+const playsPerTurn = (run: Run) => 2 + (has(run, 'war-drum') ? 1 : 0) + (has(run, 'quick-paws') && run.battle?.turn === 1 ? 1 : 0);
+const discsPerTurn = (run: Run) => 2 + (has(run, 'old-map') ? 1 : 0) - (spicy(run, 10) ? 1 : 0);
 
 /** Endless scaling per dungeon cleared: enemy HP ×ENDLESS_HP each time, and +strength (added to every hit). */
 export const ENDLESS = { hp: 2.2, str: 10 };
@@ -326,9 +362,14 @@ function startBattle(run: Run, enemyId: string) {
   const floor = floorOf(run);
   const d = depthOf(run);
   // Endless: each dungeon cleared makes every enemy tougher and hit harder.
-  const scale = (def.tier === 'boss' ? 1 : 1 + 0.1 * (floor - 1)) * ENDLESS.hp ** d;
+  let scale = (def.tier === 'boss' ? 1 : 1 + 0.1 * (floor - 1)) * ENDLESS.hp ** d;
+  let str = (def.tier === 'boss' ? 0 : Math.floor((floor - 1) / 4)) + ENDLESS.str * d;
+  // Spice: tougher enemies (see SPICE in data.ts).
+  if (spicy(run, 1)) scale *= 1.1;
+  if (spicy(run, 3) && def.tier === 'elite') (scale *= 1.2), (str += 2);
+  if (spicy(run, 7)) str += 1;
+  if (spicy(run, 9) && def.tier === 'boss') scale *= 1.25;
   const hp = Math.round(def.hp * scale);
-  const str = (def.tier === 'boss' ? 0 : Math.floor((floor - 1) / 4)) + ENDLESS.str * d;
   run.battle = {
     enemy: { id: def.id, hp, max: hp, blk: 0, str, bleed: 0, step: 0 },
     draw: shuffle(run, run.deck.map((c) => ({ ...c }))),
@@ -469,6 +510,7 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
       baseParts.push({ v: c.r, label: '' });
       if (c.bonus) add(baseParts, c.bonus, 'Sharpened');
       if (c.s === 'blade' && has(run, 'ember-charm')) add(baseParts, 3, 'Sunny Sill');
+      if (c.s === 'rune' && has(run, 'night-light')) add(baseParts, 4, 'Night Light');
       if (c.s === 'blade') blades++;
       if (c.s === 'herb') heal += has(run, 'herb-pouch') ? 4 : 2;
       if (c.mod === 'ember') add(baseParts, 6, 'Ember');
@@ -485,8 +527,11 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   if (has(run, 'triple-crown') && (n === 'Three of a kind' || n === 'Four of a kind')) multParts.push({ v: 3, label: 'Yarn Crown' });
   if (has(run, 'straight-arrow') && (n === 'Straight' || n === 'Straight flush')) baseParts.push({ v: 12, label: 'Shooting Star' });
   if (b && has(run, 'bone-dice') && b.playedThisTurn === 0) multParts.push({ v: 3, label: 'Morning Stretch' });
+  const piggy = has(run, 'piggy-bank') ? Math.min(5, Math.floor(run.gold / 50)) : 0;
+  if (piggy) multParts.push({ v: piggy, label: 'Piggy Bank' });
   if (has(run, 'colour-banner') && (n === 'Flush' || n === 'Straight flush')) timesParts.push({ v: 1.5, label: 'Rainbow Ribbon' });
   if (has(run, 'glow-moss') && n === 'High card') timesParts.push({ v: 3, label: 'Firefly Jar' });
+  if (has(run, 'clover') && n === 'Four of a kind') timesParts.push({ v: 2, label: 'Four-leaf Clover' });
   if (b && has(run, 'hunter-mark') && b.playedThisFight === 0) timesParts.push({ v: 2, label: 'Pounce' });
   if (b && b.weak > 0) timesParts.push({ v: 0.75, label: 'Weak' });
   const base = baseParts.reduce((t, x) => t + x.v, 0);
@@ -532,6 +577,7 @@ export function playHand(run: Run, ids: number[]): Fx[] {
   b.plays--;
   b.playedThisTurn++;
   b.playedThisFight++;
+  run.hands = { ...run.hands, [sc.name]: (run.hands?.[sc.name] ?? 0) + 1 };
   const dealt = hitEnemy(run, sc.dmg - sc.pierce, fx, sc.pierce);
   if (sc.block) (b.blk += sc.block), fx.push({ target: 'player', text: `+${sc.block} block`, kind: 'blk' });
   let healed = 0;
@@ -674,11 +720,16 @@ function winBattle(run: Run) {
     run.screen = 'won';
     return;
   }
-  const gold = Math.round(((b.boss ? 90 : b.elite ? 40 : 18) + randInt(run, 10)) * (1 + 0.25 * depthOf(run))) + (has(run, 'lucky-coin') ? 8 : 0);
+  if (has(run, 'honey-jar') && run.hp < run.max) {
+    const h = Math.min(5, run.max - run.hp);
+    run.hp += h;
+    log(run, `Honey Jar heals ${h}`, { heal: h });
+  }
+  const gold = Math.round(((b.boss ? 90 : b.elite ? 40 : 18) + randInt(run, 10)) * (1 + 0.25 * depthOf(run)) * (spicy(run, 2) ? 0.75 : 1)) + (has(run, 'lucky-coin') ? 8 : 0);
   run.gold += gold;
   run.reward = {
     gold,
-    cards: [0, 1, 2].map(() => randomCard(run, b.boss || b.elite ? 0.8 : 0.45)),
+    cards: (spicy(run, 8) ? [0, 1] : [0, 1, 2]).map(() => randomCard(run, b.boss || b.elite ? 0.8 : 0.45)),
     cardTaken: false,
     relic: b.boss ? randomRelic(run, 'rare') : b.elite ? randomRelic(run, rand(run) < 0.25 ? 'rare' : 'uncommon') : null,
     relicTaken: false,
@@ -699,8 +750,8 @@ function randomCard(run: Run, modChance: number): Card {
 }
 
 function randomRelic(run: Run, rarity: Rarity): string | null {
-  let pool = RELICS.filter((r) => r.rarity === rarity && !has(run, r.id));
-  if (!pool.length) pool = RELICS.filter((r) => !has(run, r.id));
+  let pool = RELICS.filter((r) => r.rarity === rarity && !has(run, r.id) && inPool(run, r));
+  if (!pool.length) pool = RELICS.filter((r) => !has(run, r.id) && inPool(run, r));
   return pool.length ? pick(run, pool).id : null;
 }
 
@@ -719,7 +770,7 @@ export function takeRelic(run: Run, id: string) {
   if (!has(run, id)) run.relics.push(id);
 }
 
-const price = (run: Run, p: number) => Math.round(has(run, 'merchant-seal') ? p * 0.75 : p);
+const price = (run: Run, p: number) => Math.round(p * (has(run, 'merchant-seal') ? 0.75 : 1) * (spicy(run, 6) ? 1.2 : 1));
 
 function makeShop(run: Run): Shop {
   const items: ShopItem[] = [];
@@ -780,7 +831,7 @@ export function shopHpUp(run: Run) {
   run.hp += HP_UP;
 }
 
-export const restAmount = (run: Run) => Math.round(run.max * 0.3);
+export const restAmount = (run: Run) => Math.round(run.max * (spicy(run, 5) ? 0.2 : 0.3));
 
 export function rest(run: Run) {
   if (!run.camp || run.camp.done) return;
@@ -996,6 +1047,14 @@ export interface Stats {
   bestFloor: number;
   /** Endless mode: most floors gone down in one run, across dungeons. */
   bestEndless?: number;
+  /** Highest spice level unlocked (meta.ts). */
+  spice?: number;
+  /** Highest spice level the Rat King was beaten on. */
+  bestSpice?: number;
+  /** Goal ids completed (meta.ts GOALS). */
+  goals?: string[];
+  /** The spice level and backpack picked last time, offered again. */
+  last?: { spice: number; pack: string };
 }
 
 export function loadRun(): Run | null {

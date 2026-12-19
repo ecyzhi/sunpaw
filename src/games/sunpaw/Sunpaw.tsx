@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { ENEMIES, HANDS, MODS, RELICS, SUITS, enemyById, relicById, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
+import { BACKPACKS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, enemyById, relicById, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
 import {
   EVENTS,
   FLOORS,
@@ -31,6 +31,7 @@ import {
   isEndless,
   totalFloor,
   shopRemove,
+  spiceOf,
   takeRelic,
   takeRewardCard,
   type Card,
@@ -45,19 +46,28 @@ import {
 import { Icon, iconPath } from './icons';
 import { beruArt, EnemySprite, PeddlerSprite, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
+import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource-variable/fredoka';
 import './game.css';
 
 type Float = Fx & { key: number };
 type Picker = { title: string; note: string; onPick: (id: number) => void } | null;
+type Mode = 'story' | 'endless';
+/** A goal just completed or a spice level just unlocked, shown for a few seconds. */
+type Toast = { key: number; title: string; body: string };
 
 const suitName = (s: string) => SUITS.find((x) => x.id === s)!.name;
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function Sunpaw() {
   const [run, setRun] = useState<Run | null>(() => loadRun());
-  const [stats, setStats] = useState<Stats>(() => loadStats());
+  const [stats, setStats] = useState<Stats>(() => migrateProfile(loadStats()));
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+  const [setup, setSetup] = useState<Mode | null>(null);
+  const [showGoals, setShowGoals] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const [playing, setPlaying] = useState(false);
   const [sel, setSel] = useState<number[]>([]);
   const [floats, setFloats] = useState<Float[]>([]);
@@ -170,6 +180,10 @@ export default function Sunpaw() {
     if (!prev) return;
     const next = structuredClone(prev);
     const fx = fn(next);
+    // Goals and spice unlocks last between runs, so they go in the profile.
+    const pr = progress(prev, next, statsRef.current);
+    if (pr.done.length) next.goals = [...(next.goals ?? []), ...pr.done];
+    let profile = pr.stats;
     const enemyDied =
       prev.screen === 'battle' &&
       (next.screen === 'reward' || next.screen === 'won') &&
@@ -191,13 +205,25 @@ export default function Sunpaw() {
     if (next.screen !== prev.screen) {
       setSel([]);
       if (next.screen === 'over' || next.screen === 'won') {
-        const s = isEndless(next)
-          ? { ...stats, bestEndless: Math.max(stats.bestEndless ?? 0, next.best) }
-          : { ...stats, bestFloor: Math.max(stats.bestFloor, next.best), wins: stats.wins + (next.screen === 'won' ? 1 : 0) };
-        setStats(s);
-        saveStats(s);
+        profile = isEndless(next)
+          ? { ...profile, bestEndless: Math.max(profile.bestEndless ?? 0, next.best) }
+          : { ...profile, bestFloor: Math.max(profile.bestFloor, next.best), wins: profile.wins + (next.screen === 'won' ? 1 : 0) };
       }
       window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
+    }
+    if (profile !== statsRef.current) {
+      statsRef.current = profile;
+      setStats(profile);
+      saveStats(profile);
+    }
+    const news: Omit<Toast, 'key'>[] = pr.done.map((id) => ({ title: `Goal: ${goalById(id).name}`, body: rewardsOf(id).length ? `Unlocked ${rewardsOf(id).join(', ')}` : goalById(id).text }));
+    if (pr.spice) news.push({ title: `Spice ${pr.spice} unlocked`, body: `${SPICE[pr.spice].name}: ${SPICE[pr.spice].text}` });
+    // When the run ends here, the end screen lists them instead.
+    if (news.length && next.screen !== 'won' && next.screen !== 'over') {
+      const add = news.map((t) => ({ ...t, key: floatKey.current++ }));
+      setToasts((ts) => [...ts, ...add]);
+      setTimeout(() => setToasts((ts) => ts.filter((t) => !add.includes(t))), 4500);
+      sfx('relic', 0, 0.5);
     }
     playCues(prev, next, fx || [], enemyDied);
     if (fx && fx.length) {
@@ -239,9 +265,16 @@ export default function Sunpaw() {
     }
   }
 
-  function startNew(mode: 'story' | 'endless' = run?.mode ?? 'story') {
-    const r = newRun(Date.now(), mode);
-    const s = { ...stats, runs: stats.runs + 1 };
+  /** New run: once anything is unlocked, first pick a backpack and spice level. */
+  function startNew(mode: Mode = run?.mode ?? 'story') {
+    if (spiceUnlocked(stats) > 0 || BACKPACKS.some((b) => b.unlock && backpackOpen(stats, b.id))) setSetup(mode);
+    else beginRun(mode, 0, 'classic');
+  }
+
+  function beginRun(mode: Mode, spice: number, pack: string) {
+    setSetup(null);
+    const r = newRun(Date.now(), mode, { spice, pack, extras: unlockedRelics(stats) });
+    const s = { ...stats, runs: stats.runs + 1, last: { spice, pack } };
     setStats(s);
     saveStats(s);
     runRef.current = r;
@@ -263,8 +296,10 @@ export default function Sunpaw() {
 
   if (!playing || !run) {
     return (
-      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onSettings={() => setShowSettings(true)}>
-        {showGallery && <Gallery run={run} onClose={() => setShowGallery(false)} />}
+      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)}>
+        {showGallery && <Gallery run={run} stats={stats} onClose={() => setShowGallery(false)} />}
+        {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
+        {setup && <RunSetup mode={setup} stats={stats} replaces={!!run} onStart={beginRun} onClose={() => setSetup(null)} />}
         {showSettings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
             <SoundPanel snd={snd} setSnd={setSnd} />
@@ -298,6 +333,12 @@ export default function Sunpaw() {
             <Icon name="gold" size={15} />
             <b>{run.gold}</b>
           </span>
+          {spiceOf(run) > 0 && (
+            <span className="ld-stat ld-spice-stat" title={`Spice ${spiceOf(run)}`} aria-label={`Spice ${spiceOf(run)}`}>
+              <Icon name="pepper" size={15} />
+              <b>{spiceOf(run)}</b>
+            </span>
+          )}
           {isEndless(run) && (
             <span className="ld-stat" title={`Endless: depth ${depthOf(run) + 1}`}>
               D<b>{depthOf(run) + 1}</b>
@@ -410,8 +451,21 @@ export default function Sunpaw() {
       {run.screen === 'event' && <EventView run={run} act={act} />}
       {run.screen === 'treasure' && <TreasureView run={run} act={act} />}
       {(run.screen === 'over' || run.screen === 'won') && !battleEnding && (
-        <EndView run={run} onNew={() => startNew(run.mode ?? 'story')} onTitle={() => setPlaying(false)} />
+        <EndView run={run} stats={stats} onNew={() => startNew(run.mode ?? 'story')} onTitle={() => setPlaying(false)} />
       )}
+      {setup && <RunSetup mode={setup} stats={stats} replaces={false} onStart={beginRun} onClose={() => setSetup(null)} />}
+      {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
+      <div className="ld-toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.key} className="ld-toast">
+            <Icon name="trophy" size={20} />
+            <span>
+              <b>{t.title}</b>
+              <span>{t.body}</span>
+            </span>
+          </div>
+        ))}
+      </div>
 
       {showDeck && (
         <Modal
@@ -456,7 +510,7 @@ export default function Sunpaw() {
           />
         </Modal>
       )}
-      {showGallery && <Gallery run={run} onClose={() => setShowGallery(false)} />}
+      {showGallery && <Gallery run={run} stats={stats} onClose={() => setShowGallery(false)} />}
       {confirmQuit && (
         <Modal title="Menu" onClose={() => setConfirmQuit(false)}>
           <p className="ld-muted">Your run is saved on this device. You can leave and pick it up later.</p>
@@ -472,6 +526,22 @@ export default function Sunpaw() {
             <span>
               <b>Gallery</b>
               <span className="ld-muted">Every card, enhancement, relic, enemy and hand</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="ld-menu-link"
+            onClick={() => {
+              setConfirmQuit(false);
+              setShowGoals(true);
+            }}
+          >
+            <Icon name="trophy" size={17} />
+            <span>
+              <b>Goals</b>
+              <span className="ld-muted">
+                {goalsDone(stats).size} of {GOALS.length} done{spiceOf(run) ? ` · this run is spice ${spiceOf(run)}` : ''}
+              </span>
             </span>
           </button>
           <details className="ld-help">
@@ -554,7 +624,8 @@ function SunPawMark() {
   );
 }
 
-function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onSettings, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onSettings: () => void; children?: ReactNode }) {
+function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; children?: ReactNode }) {
+  const legend = goalsDone(stats).has('spice10');
   return (
     <div className="ld ld-title">
       <div className="ld-title-art" role="img" aria-label="Beru the baby sun bear facing the Rat King across a golden-lit sewer." />
@@ -562,12 +633,18 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onSettings
         <h2 className="ld-logo">
           Sunpaw
           <SunPawMark />
+          {legend && (
+            <span className="ld-legend" title="Sun bear legend: you beat spice 10">
+              <Icon name="crown" size={26} title="Sun bear legend" />
+            </span>
+          )}
         </h2>
         <p className="ld-muted">One baby sun bear, twelve floors of sewer, forty cards. Play poker hands to win back the town’s honey from the Rat King.</p>
         <div className="ld-row">
           {run && (
             <button type="button" className="ld-btn ld-pri" onClick={onContinue}>
               Continue · {isEndless(run) ? `endless, depth ${depthOf(run) + 1} floor ${floorOf(run) || 1}` : `floor ${floorOf(run) || 1}`}
+              {spiceOf(run) ? `, spice ${spiceOf(run)}` : ''}
             </button>
           )}
           <button type="button" className={run ? 'ld-btn' : 'ld-btn ld-pri'} onClick={onNew}>
@@ -575,6 +652,12 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onSettings
           </button>
           <button type="button" className="ld-btn" onClick={onEndless}>
             Endless run
+          </button>
+          <button type="button" className="ld-btn" onClick={onGoals}>
+            Goals
+            <span className="ld-count mono">
+              {goalsDone(stats).size}/{GOALS.length}
+            </span>
           </button>
           <button type="button" className="ld-btn" onClick={onGallery}>
             Gallery
@@ -589,6 +672,7 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onSettings
           <p className="ld-note mono">
             runs {stats.runs} · wins {stats.wins} · deepest floor {stats.bestFloor}
             {stats.bestEndless ? ` · endless best ${endlessLabel(stats.bestEndless)}` : ''}
+            {(stats.bestSpice ?? -1) > 0 ? ` · hottest win spice ${stats.bestSpice}` : ''}
           </p>
         )}
       </div>
@@ -1543,7 +1627,7 @@ function SortSelect<T extends string>({ value, options, onChange }: { value: T; 
 }
 
 /** Every card, enhancement, relic, enemy and hand in the game, with filters. */
-function Gallery({ run, onClose }: { run: Run | null; onClose: () => void }) {
+function Gallery({ run, stats, onClose }: { run: Run | null; stats: Stats; onClose: () => void }) {
   const [tab, setTab] = useState<GalTab>('cards');
   const [q, setQ] = useState('');
   const [suit, setSuit] = useState<'all' | Suit>('all');
@@ -1615,7 +1699,7 @@ function Gallery({ run, onClose }: { run: Run | null; onClose: () => void }) {
     body = list.length ? (
       <div className="ld-relic-list">
         {list.map((r) => (
-          <RelicCard key={r.id} id={r.id}>
+          <RelicCard key={r.id} id={r.id} locked={!!r.unlock && !goalsDone(stats).has(r.unlock)}>
             {owned.has(r.id) && <span className="ld-gal-owned mono">yours</span>}
           </RelicCard>
         ))}
@@ -1730,17 +1814,22 @@ function Gallery({ run, onClose }: { run: Run | null; onClose: () => void }) {
 
 type Act = (fn: (r: Run) => Fx[] | void) => void;
 
-function RelicCard({ id, children }: { id: string; children?: ReactNode }) {
+function RelicCard({ id, locked, children }: { id: string; locked?: boolean; children?: ReactNode }) {
   const r = relicById(id);
   return (
-    <div className="ld-relic-card">
+    <div className={`ld-relic-card${locked ? ' ld-locked-item' : ''}`}>
       <span className="ld-relic-icon">
-        <Icon name={r.icon} size={26} />
+        <Icon name={locked ? 'lock' : r.icon} size={26} />
       </span>
       <div>
         <b>{r.name}</b>
         <span className="ld-rarity mono">{r.rarity}</span>
         <p className="ld-muted">{r.text}</p>
+        {locked && r.unlock && (
+          <p className="ld-lock-note">
+            Locked. Goal: {goalById(r.unlock).text}
+          </p>
+        )}
       </div>
       {children}
     </div>
@@ -1993,8 +2082,124 @@ function TreasureView({ run, act }: { run: Run; act: Act }) {
   );
 }
 
-function EndView({ run, onNew, onTitle }: { run: Run; onNew: () => void; onTitle: () => void }) {
+/* ---------- run setup and goals ---------- */
+
+/** Pick a backpack and a spice level before a run. Shown once anything is unlocked. */
+function RunSetup({ mode, stats, replaces, onStart, onClose }: { mode: Mode; stats: Stats; replaces: boolean; onStart: (mode: Mode, spice: number, pack: string) => void; onClose: () => void }) {
+  const top = spiceUnlocked(stats);
+  const [spice, setSpice] = useState(() => Math.min(stats.last?.spice ?? top, top));
+  const [pack, setPack] = useState(() => (stats.last && backpackOpen(stats, stats.last.pack) ? stats.last.pack : 'classic'));
+  return (
+    <Modal title={mode === 'endless' ? 'New endless run' : 'New run'} onClose={onClose}>
+      <h4 className="ld-setup-h">Backpack</h4>
+      <div className="ld-packs" role="radiogroup" aria-label="Backpack">
+        {BACKPACKS.map((b) => {
+          const open = backpackOpen(stats, b.id);
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={pack === b.id} className="ld-pack" disabled={!open} onClick={() => setPack(b.id)}>
+              <Icon name={open ? 'bag' : 'lock'} size={20} />
+              <span>
+                <b>{b.name}</b>
+                <span className="ld-muted">{open ? b.text : `Locked. Goal: ${goalById(b.unlock!).text}`}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <h4 className="ld-setup-h">Spice</h4>
+      {top > 0 ? (
+        <>
+          <div className="ld-spice-pick">
+            <button type="button" className="ld-icon-btn" onClick={() => setSpice(Math.max(0, spice - 1))} disabled={spice === 0} aria-label="Less spice">
+              −
+            </button>
+            <output className="ld-spice-val" aria-live="polite">
+              <span className="ld-peppers" aria-hidden="true">
+                {Array.from({ length: Math.max(1, spice) }, (_, i) => (
+                  <Icon key={i} name="pepper" size={16} />
+                ))}
+              </span>
+              <b>Spice {spice}</b>
+              <span className="ld-muted">{SPICE[spice].name}</span>
+            </output>
+            <button type="button" className="ld-icon-btn" onClick={() => setSpice(Math.min(top, spice + 1))} disabled={spice >= top} aria-label="More spice">
+              +
+            </button>
+          </div>
+          <ol className="ld-spice-list">
+            {SPICE.slice(1).map((l, i) => {
+              const lv = i + 1;
+              if (lv > top + 1) return null;
+              return (
+                <li key={lv} className={lv <= spice ? 'on' : lv > top ? 'locked' : ''}>
+                  <span className="mono">{lv}</span>
+                  <span>
+                    <b>{l.name}.</b> {lv > top ? `Beat the Rat King on spice ${top} to unlock.` : l.text}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="ld-note">Every level adds its rule on top of the ones below it.{lv10(top)}</p>
+        </>
+      ) : (
+        <p className="ld-muted">Beat the Rat King to unlock spice levels: harder runs, one step at a time.</p>
+      )}
+      {replaces && <p className="ld-note">Starting a new run replaces the saved one.</p>}
+      <div className="ld-row">
+        <button type="button" className="ld-btn ld-pri" onClick={() => onStart(mode, spice, pack)}>
+          Start{spice ? ` on spice ${spice}` : ''}
+        </button>
+        <button type="button" className="ld-btn" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+const lv10 = (top: number) => (top >= MAX_SPICE ? ` Spice ${MAX_SPICE} is the hottest.` : '');
+
+function GoalsPanel({ stats, onClose }: { stats: Stats; onClose: () => void }) {
+  const done = goalsDone(stats);
+  const top = spiceUnlocked(stats);
+  return (
+    <Modal title={`Goals · ${done.size} of ${GOALS.length}`} onClose={onClose}>
+      <p className="ld-muted">Goals carry over between runs. Each one adds something new to later runs.</p>
+      <ul className="ld-goals">
+        {GOALS.map((g) => {
+          const ok = done.has(g.id);
+          const rw = rewardsOf(g.id);
+          return (
+            <li key={g.id} className={ok ? 'done' : ''}>
+              <span className="ld-goal-mark">
+                <Icon name={ok ? 'check' : 'trophy'} size={18} title={ok ? 'Done' : 'Not done yet'} />
+              </span>
+              <span>
+                <b>{g.name}</b>
+                <span className="ld-muted">{g.text}</span>
+                {rw.length > 0 && <span className="ld-goal-reward">{(ok ? 'Unlocked: ' : 'Unlocks: ') + rw.join(', ')}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <h4 className="ld-setup-h">Spice ladder</h4>
+      <p className="ld-muted">
+        {top === 0
+          ? 'Beat the Rat King to unlock spice 1. Each win on your hottest level unlocks the next, up to spice 10.'
+          : `Spice ${top} of ${MAX_SPICE} unlocked${(stats.bestSpice ?? -1) >= 0 ? `, hottest win on spice ${stats.bestSpice}` : ''}. Pick a level when you start a run.`}
+      </p>
+    </Modal>
+  );
+}
+
+function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew: () => void; onTitle: () => void }) {
   const won = run.screen === 'won';
+  const done = run.goals ?? [];
+  const spice = spiceOf(run);
+  // Beating the Rat King on the highest unlocked level opens the next one.
+  const nextSpice = won && spice + 1 === spiceUnlocked(stats) ? spice + 1 : 0;
   return (
     <section className="ld-panel ld-room ld-end">
       <h3 className="ld-room-title">{won ? 'The Rat King runs off' : 'Time for a long nap'}</h3>
@@ -2023,6 +2228,31 @@ function EndView({ run, onNew, onTitle }: { run: Run; onNew: () => void; onTitle
           <dd>{run.relics.length}</dd>
         </div>
       </dl>
+      {spice > 0 && <p className="ld-note">Played on spice {spice}.</p>}
+      {(done.length > 0 || nextSpice > 0) && (
+        <div className="ld-unlocks">
+          <h4>New this run</h4>
+          <ul>
+            {nextSpice > 0 && (
+              <li>
+                <Icon name="pepper" size={18} />
+                <span>
+                  <b>Spice {nextSpice} unlocked.</b> {SPICE[nextSpice].name}: {SPICE[nextSpice].text}
+                </span>
+              </li>
+            )}
+            {done.map((id) => (
+              <li key={id}>
+                <Icon name="trophy" size={18} />
+                <span>
+                  <b>{goalById(id).name}.</b> {goalById(id).text}
+                  {rewardsOf(id).length > 0 && <> Unlocked: {rewardsOf(id).join(', ')}.</>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="ld-row">
         <button type="button" className="ld-btn ld-pri" onClick={onNew}>
           New run

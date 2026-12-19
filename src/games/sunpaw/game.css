@@ -2583,3 +2583,278 @@ button.ld-intent {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- goals, spice levels and backpacks ---------- */
+.ld-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ld-pri .ld-count {
+  color: inherit;
+}
+.ld-legend {
+  /* sits beside the logo, outside its dashed underline */
+  position: absolute;
+  left: 100%;
+  top: calc(50% - 24px);
+  margin-left: 10px;
+  width: max-content;
+  display: inline-flex;
+  color: var(--accent);
+}
+.ld-spice-stat svg {
+  color: var(--hp);
+}
+.ld-setup-h {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+.ld-modal-body > .ld-setup-h:first-child {
+  margin-top: 4px;
+}
+.ld-packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+.ld-pack {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 64px;
+  padding: 12px;
+  text-align: left;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface-dim, var(--surface));
+  color: var(--text);
+  font: inherit;
+}
+.ld-pack > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.ld-pack > span {
+  display: grid;
+  gap: 2px;
+}
+.ld-modal .ld-pack .ld-muted {
+  margin: 0;
+  font-size: 13px;
+}
+.ld-pack[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent-fill) 12%, var(--surface));
+}
+.ld-pack:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.ld-pack:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ld-pack:focus-visible,
+.ld-spice-pick .ld-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ld-spice-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ld-spice-pick .ld-icon-btn {
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  line-height: 1;
+}
+.ld-spice-pick .ld-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ld-spice-val {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.ld-modal .ld-spice-val .ld-muted {
+  margin: 0;
+}
+.ld-peppers {
+  display: flex;
+  gap: 1px;
+  min-height: 16px;
+  color: var(--hp);
+}
+.ld-spice-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.ld-spice-list li {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.ld-spice-list li > .mono {
+  flex: none;
+  width: 1.6em;
+  text-align: right;
+}
+.ld-spice-list li.on {
+  color: var(--text);
+  background: color-mix(in srgb, var(--hp) 10%, var(--surface));
+}
+.ld-spice-list li.on > .mono {
+  color: var(--hp);
+  font-weight: 700;
+}
+.ld-spice-list li.locked {
+  opacity: 0.7;
+  font-style: italic;
+}
+.ld-goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ld-goals li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
+.ld-goals li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.ld-modal .ld-goals .ld-muted {
+  margin: 0;
+}
+.ld-goal-mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+.ld-goals li.done {
+  border-color: var(--accent);
+}
+.ld-goals li.done .ld-goal-mark {
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+.ld-goal-reward {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.ld-locked-item .ld-relic-icon {
+  color: var(--muted);
+}
+.ld-locked-item b {
+  color: var(--muted);
+}
+.ld-lock-note {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.ld-unlocks {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-dim, var(--surface));
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.ld-unlocks h4 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.ld-unlocks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.ld-unlocks li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.ld-unlocks svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.ld-toasts {
+  position: fixed;
+  left: 50%;
+  top: calc(12px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.ld-toast {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--paper-hi);
+  color: var(--paper-ink);
+  box-shadow: 0 6px 18px var(--paper-shadow);
+  /* printed on paper, like the score and intent badges */
+  --accent: #8a5a00;
+  border-left: 4px solid var(--accent);
+  font-size: 14px;
+  animation: ld-toast-in 0.3s ease-out, ld-toast-out 0.4s ease-in 4.1s forwards;
+}
+.ld-toast svg {
+  flex: none;
+  color: var(--accent);
+}
+.ld-toast > span {
+  display: grid;
+  gap: 2px;
+}
+@keyframes ld-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes ld-toast-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-toast {
+    animation: none;
+  }
+}

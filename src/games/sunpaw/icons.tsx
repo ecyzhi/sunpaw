@@ -53,6 +53,16 @@ const P: Record<string, string> = {
   shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   sound: 'M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
   mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6',
+  jar: 'M8 3h8M7 6h10M7 6c-2 2-3 4-3 7 0 4 3 8 8 8s8-4 8-8c0-3-1-5-3-7M9 13c1 1 2 1.5 3 1.5s2-.5 3-1.5',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z',
+  piggy: 'M4 12a7 6 0 0 1 13-3h2l-1 3 2 1v3h-2l-1 2v3h-3v-2h-4v2H6v-3c-1.3-1.1-2-2.5-2-4zM11 6h3M15 11h.01',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  clover: 'M12 12V9a3 3 0 1 0-3 3zM12 12h3a3 3 0 1 0-3-3zM12 12v3a3 3 0 1 0 3-3zM12 12H9a3 3 0 1 0 3 3z',
+  pepper: 'M14 6c-4 0-6 3-7 7s-3 6-5 7c6 1 12-2 14-6 1.5-3 1-6-2-8zM14 6c0-2 1-3 3-3M14 6c2 0 3 1 4 2',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6v4H9z',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  check: 'M5 12l5 5L20 7',
+  bag: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2M9 12h6',
 };
 
 const FILLED = new Set(['blade', 'shield', 'herb', 'rune']);

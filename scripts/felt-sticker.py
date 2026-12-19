@@ -81,10 +81,17 @@ for vid, f in picks.items():
         # Smudge out the letter the model stamps on the coin.
         rgba = np.asarray(res).copy()
         g = (rgba[..., 0] > 150) & (rgba[..., 1] > 110) & (rgba[..., 2] < 90)
-        ys, xs = np.nonzero(g[150:300, 150:300]); cy, cx = ys.mean() + 150, xs.mean() + 150
-        yy, xx = np.mgrid[:384, :384]; inner = (yy - cy) ** 2 + (xx - cx) ** 2 < 11 ** 2
-        sm = np.asarray(res.filter(ImageFilter.GaussianBlur(5)))
-        rgba[inner, :3] = sm[inner, :3]
+        cy, cx, rad = 253, 194, 36  # the coin in sneaky-pup_2.png, at 384px
+        yy, xx = np.mgrid[:384, :384]; d = np.sqrt((yy - cy) ** 2 + (xx - cx) ** 2)
+        inner = d < rad * 0.74
+        # Fill the face with a soft gold gradient taken from the coin itself.
+        gold = np.median(rgba[g & (d < rad)][:, :3], axis=0)
+        shade = (1.22 - 0.3 * ((yy - cy + rad * 0.3) / rad))[..., None]
+        fill = np.clip(gold[None, None] * shade, 0, 255)
+        sm = np.dstack([fill, np.zeros((384, 384))]).astype(np.uint8)
+        sm[..., :3] = np.asarray(Image.fromarray(sm[..., :3]).filter(ImageFilter.GaussianBlur(2)))
+        w = np.clip((rad * 0.74 - d) / 3, 0, 1)[..., None]
+        rgba[..., :3] = (rgba[..., :3] * (1 - w) + sm[..., :3] * w).astype(np.uint8)
         res = Image.fromarray(rgba)
     res.save(OUT / f'{vid}.webp', 'WEBP', quality=85, method=6)
     print(vid, f)

@@ -3317,3 +3317,51 @@ button.ld-intent {
   border-radius: 99px;
   background: rgba(36, 24, 14, 0.55);
 }
+
+/* Smaller suit badge on hand cards: the rank and the corner stay the focus. */
+.ld-hand .ld-card > svg {
+  width: 24%;
+  padding: 8%;
+}
+/* The HP tag hugs its numbers instead of spanning the fighter's column. */
+.ld-stage .ld-ent-stats {
+  width: auto;
+  align-self: center;
+  justify-self: center;
+}
+/* Narrow phones: icons sit inside their pills, nothing overhangs or clips. */
+@media (max-width: 420px) {
+  .ld-hud {
+    gap: 5px;
+  }
+  .ld-hud-stat {
+    height: 30px;
+    margin-left: 0;
+    padding: 0 9px 0 30px;
+    font-size: 15px;
+  }
+  .ld-hud-icon {
+    left: 3px;
+    width: 26px;
+    height: 26px;
+  }
+  .ld-hud-icon svg {
+    width: 16px;
+    height: 16px;
+    padding: 3px;
+  }
+  .ld-hud-bar {
+    left: 28px;
+    right: 9px;
+  }
+  .ld-top .ld-deck-btn .ld-hud-art {
+    width: 22px;
+    height: 22px;
+    margin: 0 -1px 0 -2px;
+  }
+}
+/* Fill the icon box exactly (a % height on a grid item would fall back to auto). */
+.ld-hud-icon .ld-hud-art {
+  position: absolute;
+  inset: 0;
+}

@@ -49,3 +49,7 @@ The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root path
 ## Not carried over from the site
 
 The PWA (service worker and manifest), sitemap and canonical URLs. Add them here if needed, keeping the `/sunpaw` base in mind.
+
+## Agent skills
+
+`.claude/skills/` holds the 83 game-dev skills from [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) at commit `47ad654` (Apache-2.0, see `LICENSE-gamedev-skills` and `NOTICE-gamedev-skills` there), installed flat so Claude Code finds each one by name. They were reviewed before install: no hooks, MCP servers or tool permissions, and none of the bundled scripts make network calls (the `web-game-playtest` runner only accepts loopback URLs or local files). Some reference docs show commands that download things (`npx`, `pip install`, `curl` for butler); those only run if someone chooses to run them. For Sunpaw the useful ones are mostly `card-game`, `roguelike`, `game-feel`, `game-ui-ux`, `game-visuals`, `save-systems` and `web-game-playtest`. To update, re-copy from the upstream repo and review the diff.

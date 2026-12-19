@@ -46,6 +46,7 @@ import {
 import { Icon, iconPath } from './icons';
 import { beruArt, EnemySprite, PeddlerSprite, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
+import { ROOMS, UI, type RoomArt } from './ui-art';
 import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource-variable/fredoka';
@@ -298,31 +299,25 @@ export default function Sunpaw() {
   return (
     <div className={`ld ld-fit${inBattle || run.screen === 'map' ? ' ld-fill' : ''}`} ref={topRef}>
       <div className="ld-top">
-        <div className="ld-stats">
-          <span className="ld-stat" title="Health">
-            <Icon name="heart" size={15} />
+        <div className="ld-hud">
+          <HudStat icon="heart" art="hud-heart" label={`Health ${run.hp} of ${run.max}`} cls="hp">
             <b>{run.hp}</b>
             <span className="ld-max">/{run.max}</span>
-          </span>
-          <span className="ld-stat" title="Gold">
-            <Icon name="gold" size={15} />
+            <i className="ld-hud-bar" style={{ '--v': `${(100 * run.hp) / run.max}%` } as CSSProperties} />
+          </HudStat>
+          <HudStat icon="gold" art="hud-coin" label={`${run.gold} gold`} cls="gold">
             <b>{run.gold}</b>
-          </span>
-          {spiceOf(run) > 0 && (
-            <span className="ld-stat ld-spice-stat" title={`Spice ${spiceOf(run)}`} aria-label={`Spice ${spiceOf(run)}`}>
-              <Icon name="pepper" size={15} />
-              <b>{spiceOf(run)}</b>
-            </span>
-          )}
-          {isEndless(run) && (
-            <span className="ld-stat" title={`Endless: depth ${depthOf(run) + 1}`}>
-              D<b>{depthOf(run) + 1}</b>
-            </span>
-          )}
-          <span className="ld-stat" title={`Floor ${floorOf(run) || 0} of ${FLOORS}`}>
-            F<b>{floorOf(run) || 0}</b>
+          </HudStat>
+          <HudStat icon="lantern" art="hud-floor" label={isEndless(run) ? `Endless depth ${depthOf(run) + 1}, floor ${floorOf(run) || 0} of ${FLOORS}` : `Floor ${floorOf(run) || 0} of ${FLOORS}`} cls="floor">
+            {isEndless(run) && <span className="ld-hud-depth">D{depthOf(run) + 1}</span>}
+            <b>{floorOf(run) || 0}</b>
             <span className="ld-max">/{FLOORS}</span>
-          </span>
+          </HudStat>
+          {spiceOf(run) > 0 && (
+            <HudStat icon="pepper" art="hud-spice" label={`Spice ${spiceOf(run)}`} cls="spice">
+              <b>{spiceOf(run)}</b>
+            </HudStat>
+          )}
         </div>
         <div className="ld-top-actions">
           <button
@@ -334,7 +329,7 @@ export default function Sunpaw() {
             }}
             aria-label={pile ? `Your deck: ${pile.left} of ${run.deck.length} cards left to draw` : `Your deck, ${run.deck.length} cards`}
           >
-            <Icon name="deck" size={17} />
+            {UI['hud-deck'] ? <img className="ld-hud-art" src={UI['hud-deck']} alt="" width={40} height={40} draggable={false} /> : <Icon name="deck" size={17} />}
             <span className="mono">{pile ? `${pile.left}/${run.deck.length}` : run.deck.length}</span>
           </button>
           <button
@@ -567,6 +562,41 @@ export default function Sunpaw() {
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+/* ---------- HUD and room frames ---------- */
+
+/** One stat on the HUD: a felt icon (or the line icon until the art exists) beside its value. */
+function HudStat({ icon, art, label, cls, children }: { icon: string; art: string; label: string; cls: string; children: ReactNode }) {
+  return (
+    <span className={`ld-hud-stat ${cls}`} title={label} aria-label={label} role="img">
+      <span className="ld-hud-icon" aria-hidden="true">
+        {UI[art] ? <img className="ld-hud-art" src={UI[art]} alt="" width={64} height={64} draggable={false} /> : <Icon name={icon} size={18} />}
+      </span>
+      <span className="ld-hud-val" aria-hidden="true">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** A room: its illustrated scene with the name on a felt ribbon, and the paper panel with what you can do there. */
+function RoomFrame({ art, title, sub, sprite, children, cls = '' }: { art: RoomArt; title: string; sub?: ReactNode; sprite?: ReactNode; children: ReactNode; cls?: string }) {
+  const src = ROOMS[art];
+  return (
+    <div className={`ld-roomx ld-room-${art} ${cls}`}>
+      <figure className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined}>
+        {sprite && <span className="ld-scene-sprite ld-sprite">{sprite}</span>}
+        <figcaption className="ld-ribbon" style={UI['ui-banner'] ? ({ '--ribbon': `url("${UI['ui-banner']}")` } as CSSProperties) : undefined}>
+          <h3>{title}</h3>
+        </figcaption>
+      </figure>
+      <section className="ld-panel ld-room">
+        {sub && <p className="ld-room-sub">{sub}</p>}
+        {children}
+      </section>
     </div>
   );
 }
@@ -1841,12 +1871,18 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
   const [picked, setPicked] = useState<number | null>(null);
   const pickedCard = picked === null ? null : rw.cards[picked];
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">{rw.nextDepth ? 'The Rat King runs off' : 'You win'}</h3>
-      <p className="ld-muted">
-        You found {rw.gold} gold.
-        {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
-      </p>
+    <RoomFrame
+      art="reward"
+      title={rw.nextDepth ? 'The Rat King runs off' : 'You win!'}
+      sub={
+        <>
+          <span className="ld-gain gold mono">
+            <Icon name="gold" size={16} />+{rw.gold} gold
+          </span>
+          {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
+        </>
+      }
+    >
       {rw.relic && (
         <>
           <h4>Relic</h4>
@@ -1892,19 +1928,14 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
           </>
         )}
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
 function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => void }) {
   const s = run.shop!;
   return (
-    <section className="ld-panel ld-room">
-      <span className="ld-peddler ld-sprite">
-        <PeddlerSprite />
-      </span>
-      <h3 className="ld-room-title">Raccoon Peddler</h3>
-      <p className="ld-muted">“Shiny things, fresh from the drains. Everything’s for sale.” You have {run.gold} gold.</p>
+    <RoomFrame art="shop" title="Raccoon Peddler" sprite={<PeddlerSprite />} sub={<>“Shiny things, fresh from the drains. Everything’s for sale.”</>}>
       <h4>Cards</h4>
       <div className="ld-picks">
         {s.items.map((it, i) =>
@@ -1950,7 +1981,7 @@ function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => 
           Leave
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -1996,9 +2027,7 @@ function Outcome({ gains, cards, relic }: { gains?: Gain[]; cards?: Card[]; reli
 function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () => void }) {
   const c = run.camp!;
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">Nap spot</h3>
-      <p className="ld-muted">A dry, warm corner by a boiler pipe. Choose one.</p>
+    <RoomFrame art="camp" title="Nap spot" sub="A dry, warm corner by a boiler pipe. Choose one.">
       {!c.done ? (
         <div className="ld-choices">
           <button type="button" className="ld-choice" onClick={() => act(rest)} disabled={run.hp >= run.max}>
@@ -2023,7 +2052,7 @@ function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () =
           {c.done ? 'Continue' : 'Move on'}
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -2031,9 +2060,7 @@ function EventView({ run, act }: { run: Run; act: Act }) {
   const ev = run.event!;
   const def = EVENTS.find((e) => e.id === ev.id)!;
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">{def.name}</h3>
-      <p className="ld-muted">{def.text}</p>
+    <RoomFrame art="event" title={def.name} sub={def.text}>
       {!ev.result ? (
         <div className="ld-choices">
           {def.options.map((o, i) => (
@@ -2053,16 +2080,14 @@ function EventView({ run, act }: { run: Run; act: Act }) {
           </div>
         </>
       )}
-    </section>
+    </RoomFrame>
   );
 }
 
 function TreasureView({ run, act }: { run: Run; act: Act }) {
   const t = run.treasure!;
   return (
-    <section className="ld-panel ld-room">
-      <h3 className="ld-room-title">Honey pot</h3>
-      <p className="ld-muted">An old chest, its lock long rusted through.</p>
+    <RoomFrame art="treasure" title="Honey pot" sub="An old chest, its lock long rusted through.">
       {t.relic ? (
         <RelicCard id={t.relic}>
           <button type="button" className="ld-btn ld-pri" disabled={t.taken} onClick={() => act((r) => { takeRelic(r, t.relic!); r.treasure!.taken = true; })}>
@@ -2077,7 +2102,7 @@ function TreasureView({ run, act }: { run: Run; act: Act }) {
           Continue
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 
@@ -2203,15 +2228,18 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
   // Beating the Rat King on the highest unlocked level opens the next one.
   const nextSpice = won && spice + 1 === spiceUnlocked(stats) ? spice + 1 : 0;
   return (
-    <section className="ld-panel ld-room ld-end">
-      <h3 className="ld-room-title">{won ? 'The Rat King runs off' : 'Time for a long nap'}</h3>
-      <p className="ld-muted">
-        {won
+    <RoomFrame
+      art={won ? 'won' : 'over'}
+      cls="ld-end"
+      title={won ? 'The Rat King runs off' : 'Time for a long nap'}
+      sub={
+        won
           ? 'The Rat King drops his crown and scurries off down a drain. You carry the town’s honey back up into the light, and you get the first spoonful.'
           : isEndless(run)
             ? `The endless run ends at ${endlessLabel(totalFloor(run))}: ${totalFloor(run)} floors down.`
-            : `The run ends on floor ${floorOf(run)}. The next run starts from the top with a fresh deck.`}
-      </p>
+            : `The run ends on floor ${floorOf(run)}. The next run starts from the top with a fresh deck.`
+      }
+    >
       <dl className="ld-summary mono">
         <div>
           <dt>{isEndless(run) ? 'floors down' : 'floor'}</dt>
@@ -2263,7 +2291,7 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
           Title screen
         </button>
       </div>
-    </section>
+    </RoomFrame>
   );
 }
 

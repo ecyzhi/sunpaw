@@ -3075,7 +3075,11 @@ button.ld-intent {
   min-height: 300px;
   border-radius: 14px;
   overflow: hidden;
-  background: var(--stage, #1b242b) var(--scene, none) center / cover no-repeat;
+  background-color: #1b242b;
+  background-image: var(--scene, none);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
   box-shadow: 0 0 0 4px var(--paper-hi), 0 6px 14px var(--paper-shadow);
   display: flex;
   align-items: flex-end;
@@ -3096,7 +3100,7 @@ button.ld-intent {
   left: 50%;
   bottom: 54px;
   width: min(42%, 220px);
-  transform: translateX(-50%);
+  translate: -50% 0;
   transform-origin: 50% 100%;
   animation: ld-breathe 3.6s ease-in-out infinite;
 }
@@ -3109,7 +3113,7 @@ button.ld-intent {
   max-width: 92%;
   text-align: center;
   color: #4a2f12;
-  background: var(--ribbon, none) center / 100% 100% no-repeat;
+  background: url('./art/ui/ui-banner.webp') center / 100% 100% no-repeat;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
 }
 .ld-ribbon h3 {
@@ -3119,15 +3123,6 @@ button.ld-intent {
   font-size: clamp(22px, 3.2vw, 32px);
   line-height: 1.1;
   letter-spacing: 0;
-}
-/* Until the ribbon art exists: a stitched felt strip drawn in CSS. */
-.ld-ribbon:not([style]) {
-  background:
-    linear-gradient(var(--accent-fill), var(--accent-fill)) padding-box;
-  border-radius: 8px;
-  padding: 8px 28px 10px;
-  outline: 2px dashed rgba(90, 60, 20, 0.35);
-  outline-offset: -6px;
 }
 .ld-roomx .ld-room {
   display: flex;
@@ -3165,12 +3160,14 @@ button.ld-intent {
   grid-template-columns: minmax(0, 1fr);
 }
 .ld-room-shop .ld-scene-sprite {
-  width: min(34%, 190px);
-  bottom: 60px;
+  left: 78%;
+  width: min(28%, 170px);
+  bottom: 18%;
 }
 @media (max-width: 860px) {
   .ld-roomx {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     gap: 10px;
   }
   .ld-scene {
@@ -3186,8 +3183,8 @@ button.ld-intent {
     width: min(30%, 150px);
   }
   .ld-room-shop .ld-scene-sprite {
-    width: min(28%, 130px);
-    bottom: 44px;
+    width: min(24%, 120px);
+    bottom: 22%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3234,4 +3231,89 @@ button.ld-intent {
   .ld-stage .ld-hp {
     height: 10px;
   }
+}
+
+/* Felt buttons and panels: 9-slice the ComfyUI felt patches so the stitched
+   edges keep their size at any button or panel size. */
+.ld .ld-btn {
+  border: 0 solid transparent;
+  border-image: url('./art/ui/ui-panel.webp') 90 fill / 14px stretch;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 2px var(--paper-shadow));
+  transition: transform 0.12s, filter 0.12s;
+}
+.ld .ld-btn.ld-pri {
+  border-image: url('./art/ui/ui-button.webp') 48% 80 fill / 50% 20px stretch;
+  background: transparent;
+  color: #3f2a08;
+}
+.ld .ld-btn:hover:not(:disabled) {
+  background: transparent;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 4px var(--paper-shadow)) brightness(1.04);
+}
+.ld .ld-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: drop-shadow(0 1px 1px var(--paper-shadow));
+}
+.ld .ld-btn:disabled {
+  filter: saturate(0.4) opacity(0.6);
+}
+.ld .ld-btn.ld-ghost {
+  border-image: none;
+  filter: none;
+}
+/* A lighter paper wash inside the stitching keeps the text crisp on the fuzzy felt. */
+.ld-roomx .ld-room::before,
+.ld-fight .ld-side::before,
+.ld-map-panel::before {
+  content: '';
+  position: absolute;
+  inset: 18px;
+  z-index: -1;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper-hi) 70%, transparent);
+}
+.ld-roomx .ld-room {
+  position: relative;
+  isolation: isolate;
+  border-image: url('./art/ui/ui-panel.webp') 90 fill / 26px stretch;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  filter: drop-shadow(0 6px 10px var(--paper-shadow));
+  padding: clamp(22px, 3vw, 34px);
+}
+
+/* The fight's side panel and the map sit on the same stitched felt. */
+.ld-fight .ld-side,
+.ld-map-panel {
+  position: relative;
+  isolation: isolate;
+  border-image: url('./art/ui/ui-panel.webp') 90 fill / 22px stretch;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  filter: drop-shadow(0 6px 10px var(--paper-shadow));
+}
+.ld-fight .ld-side::before,
+.ld-map-panel::before {
+  inset: 14px;
+  border-radius: 12px;
+}
+.ld-fight .ld-side {
+  padding: 18px 20px;
+}
+.ld-map-panel {
+  padding: 18px 20px !important;
+}
+.ld-roomx .ld-room {
+  font-size: 16px;
+}
+.ld-stage .ld-ent-stats {
+  padding: 1px 10px;
+  margin-top: 3px;
+  border-radius: 99px;
+  background: rgba(36, 24, 14, 0.55);
 }

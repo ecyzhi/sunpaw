@@ -589,7 +589,7 @@ function RoomFrame({ art, title, sub, sprite, children, cls = '' }: { art: RoomA
     <div className={`ld-roomx ld-room-${art} ${cls}`}>
       <figure className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined}>
         {sprite && <span className="ld-scene-sprite ld-sprite">{sprite}</span>}
-        <figcaption className="ld-ribbon" style={UI['ui-banner'] ? ({ '--ribbon': `url("${UI['ui-banner']}")` } as CSSProperties) : undefined}>
+        <figcaption className="ld-ribbon">
           <h3>{title}</h3>
         </figcaption>
       </figure>

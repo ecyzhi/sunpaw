@@ -2660,7 +2660,7 @@ button.ld-intent {
 .ld-pri .ld-count {
   color: inherit;
 }
-.ld-crown {
+.ld-legend-badge {
   /* sits beside the logo, outside its dashed underline */
   position: absolute;
   left: 100%;

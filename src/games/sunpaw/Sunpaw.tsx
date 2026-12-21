@@ -638,7 +638,7 @@ function Title({ run, stats, fs, onNew, onEndless, onContinue, onGallery, onGoal
           Sunpaw
           <SunPawMark />
           {legend && (
-            <span className="ld-crown" title="Sun bear legend: you beat spice 10">
+            <span className="ld-legend-badge" title="Sun bear legend: you beat spice 10">
               <Icon name="crown" size={26} title="Sun bear legend" />
             </span>
           )}

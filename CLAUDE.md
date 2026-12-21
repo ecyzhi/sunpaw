@@ -22,7 +22,7 @@ npm run preview  # serve dist/
 
 There is no test suite. `npm run check && npm run build` is what CI runs on pull requests (`.github/workflows/ci.yml`). Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`; the repo's Pages source must be set to GitHub Actions).
 
-The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root paths like `/favicon.svg`: use `import.meta.env.BASE_URL` for links and files in `public/`, and import assets from `src/` so Vite adds the base.
+The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root paths like `/favicon.png`: use `import.meta.env.BASE_URL` for links and files in `public/`, and import assets from `src/` so Vite adds the base.
 
 ## Layout
 
@@ -38,7 +38,8 @@ The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root path
 - `src/pages/index.astro` is the only page: the game plus How to play and the FAQ. Its styles handle the full-screen modes described below.
 - `src/layouts/Base.astro`, `src/components/Header.astro`, `src/components/Footer.astro` are a trimmed copy of the site's shell: a header with the "Sunpaw" title and the theme toggle, and a footer.
 - `src/styles/global.css` is the site's design tokens and base styles, copied as is. The game relies on them.
-- `public/favicon.svg` is still the site's "e." mark; replace it when the game gets its own icon.
+- `public/` holds the app icons and favicons (made from Beru's sprite by `scripts/make-icons.py`; rerun it if the sprite changes) and `manifest.webmanifest` (relative URLs, so it follows the base path).
+- `src/pwa/` is the offline app: `sw.js` is the service worker template and `integration.mjs` writes it to `dist/sw.js` after the build with a precache list of every file in `dist` and a content hash as its version. `Base.astro` registers it in production only, scoped to the base path.
 
 ## Things to know
 
@@ -49,9 +50,11 @@ The build uses `base: '/sunpaw'` (`astro.config.mjs`). Never hard-code root path
 - **Difficulty and unlocks.** Spice levels stack: level n applies every rule from 1 to n (`spicy(run, n)` in `engine.ts`). Beating the Rat King on the highest unlocked level unlocks the next. Unlocks only add new things; the base game a new player sees stays the same. `migrateProfile` grants goals that older profiles had already earned.
 - It must work with touch and mouse, on phone and desktop widths, in both themes.
 
+- **Installable app and offline play.** Sunpaw is its own PWA, scoped to `/sunpaw/`. The ecyzhi.com site has its own service worker with scope `/`, which also covers `/sunpaw` until Sunpaw's worker is installed (the longer scope wins after that). Cache storage is shared by the whole origin: Sunpaw's worker only deletes caches named `sunpaw-*`, and refills its cache when online if anything else cleared it. Navigations are network first, falling back to the saved page offline or after 4 seconds on a slow network.
+
 ## Not carried over from the site
 
-The PWA (service worker and manifest), sitemap and canonical URLs. Add them here if needed, keeping the `/sunpaw` base in mind.
+Sitemap and canonical URLs. Add them here if needed, keeping the `/sunpaw` base in mind.
 
 ## Agent skills
 

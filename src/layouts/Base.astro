@@ -16,6 +16,8 @@ const {
   description = 'A cute roguelike deckbuilder you play in the browser.',
   coverSafeArea = false,
 } = Astro.props;
+// BASE_URL is '/sunpaw' or '/sunpaw/' depending on config; always end in one slash.
+const base = `${import.meta.env.BASE_URL}/`.replace(/\/\/+/g, '/');
 ---
 <!doctype html>
 <html lang="en">
@@ -62,7 +64,13 @@ const {
         };
       })();
     </script>
-    <link rel="icon" href={`${import.meta.env.BASE_URL}/favicon.svg`.replace(/\/\/+/g, '/')} type="image/svg+xml" />
+    <link rel="icon" href={`${base}favicon.png`} type="image/png" sizes="64x64" />
+    <link rel="icon" href={`${base}favicon-32.png`} type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
+    <link rel="manifest" href={`${base}manifest.webmanifest`} />
+    <meta name="apple-mobile-web-app-title" content="Sunpaw" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -75,6 +83,24 @@ const {
       <slot />
     </main>
     <Footer />
+    <script is:inline define:vars={{ base, prod: import.meta.env.PROD }}>
+      // Install as an app and play offline: register Sunpaw's own service
+      // worker, scoped to the game's folder (see src/pwa/sw.js). In dev,
+      // remove it so local changes always show.
+      if ('serviceWorker' in navigator) {
+        if (prod) {
+          window.addEventListener('load', function () {
+            navigator.serviceWorker.register(base + 'sw.js', { scope: base });
+          });
+        } else {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) {
+              if (r.scope.endsWith(base)) r.unregister();
+            });
+          });
+        }
+      }
+    </script>
     <script>
       // If the game's script fails to load (for example a page left
       // over from before a deploy asks for a file the deploy removed), reload

@@ -1,6 +1,6 @@
 // Sound for the game, made in code with the Web Audio API: no audio files.
 //
-// Mix (see the audio-design skill): every voice plays into a bus, and the
+// Mix: every voice plays into a bus, and the
 // settings sliders act only on bus gains, never on single sounds.
 //
 //   sfx voices  -> sfx bus ---------------------\

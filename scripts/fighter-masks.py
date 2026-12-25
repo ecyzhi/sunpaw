@@ -27,8 +27,6 @@ OUT = Path('src/games/sunpaw/art/masks')
 NO_CREAM = {'cave-bats', 'crow-bandit'}
 # ...and these lose only perfectly flat cream (felt always has some texture).
 POCKETS = {'mire-troll'}
-# The peddler never fights.
-SKIP = {'raccoon'}
 
 
 def drop_specks(fg, n):
@@ -78,7 +76,7 @@ def mask(path):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     index = {}
-    for path in sorted(p for p in SRC.glob('*.webp') if p.stem not in SKIP):
+    for path in sorted(SRC.glob('*.webp')):
         m = mask(path)
         box = m.point(lambda v: 255 if v > 128 else 0).getbbox()
         index[path.stem] = {'head': round(box[1] / m.height, 3), 'feet': round(box[3] / m.height, 3)}

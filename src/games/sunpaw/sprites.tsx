@@ -14,15 +14,11 @@ const Sprite = ({ src, label }: { src: string; label: string }) => (
   <img className="ld-felt" src={src} alt={label} width={384} height={384} draggable={false} decoding="async" />
 );
 
-/** Beru's art, also used as the "you are here" marker on the sewer map. */
-export const beruArt = ART.beru;
+/** A character's picture on its own, for the sewer map. */
+export const artOf = (id: string) => ART[id];
 
 export function PlayerSprite() {
   return <Sprite src={ART.beru} label="Beru the sun bear" />;
-}
-
-export function PeddlerSprite() {
-  return <Sprite src={ART.raccoon} label="The raccoon peddler" />;
 }
 
 export function EnemySprite({ id, name }: { id: string; name: string }) {

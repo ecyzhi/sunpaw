@@ -63,6 +63,10 @@
     "head": 0.089,
     "feet": 0.911
   },
+  "raccoon": {
+    "head": 0.07,
+    "feet": 0.93
+  },
   "rust-sentinel": {
     "head": 0.073,
     "feet": 0.924

@@ -1,6 +1,6 @@
-// Felt UI art made in ComfyUI (see art-candidates on the art/ui-candidates branch):
-// HUD icons and UI pieces in ./art/ui/, one illustrated scene per room in ./art/rooms/.
-// Looked up by file name; a missing file just means the code-drawn fallback is used.
+// Felt art made in ComfyUI: the counters' icons in ./art/ui/ and one picture per
+// room in ./art/rooms/ (its subject in the middle, a copper pipe across the top).
+// Looked up by file name; a missing icon falls back to the drawn one.
 
 const load = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop()!.replace('.webp', ''), url])) as Record<string, string | undefined>;

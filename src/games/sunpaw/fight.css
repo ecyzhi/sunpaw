@@ -9,27 +9,9 @@
    whatever the window's shape. Things placed in the picture (pipe, tunnel) use
    fractions of the scene, so they stay on it.
 
-   It is night down here on both site themes, so the colours below don't change with
-   the theme. The details sheet and the menus on top do follow it. */
+   The title screen uses the same scene, with its buttons where the hand would be. */
 
 .ld.ld-lantern {
-  --lan-night: #081315;
-  --lan-moss: #2f5a4e;
-  --lan-honey: #f0a83a;
-  --lan-cream: #f2e0b8;
-  --lan-ink: #2a180d;
-  --lan-text: #fff1d2;
-  --lan-glow: #ffd27a;
-  --lan-danger: #8e2a22;
-  --lan-pick: #ffc65a;
-  --lan-shade: rgba(5, 12, 14, 0.6);
-  --lan-font: 'Bagel Fat One', var(--disp);
-  --felt: url('./art/fight/felt.webp');
-
-  --pt: var(--ld-pt, 12px);
-  --pb: var(--ld-pb, 12px);
-  --px: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
-  --side-panel: 0px;
   --shift: calc(var(--side-panel) / 2);
   --mid: calc(50dvw - var(--shift)); /* the middle of the scene; each fighter has the half beside it */
 
@@ -48,30 +30,7 @@
   --sw: calc(var(--sh) * var(--ar));
   --top: calc(var(--foot) - var(--sh) * var(--ground));
   --pipe-y: calc(var(--top) + var(--sh) * var(--pipe));
-  --tag-h: 44px;
   --tag-y: max(var(--pt), calc(var(--pipe-y) + 12px));
-
-  position: fixed;
-  inset: 0;
-  display: block;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--lan-night);
-  -webkit-tap-highlight-color: transparent;
-}
-/* What is in the scene. The menus over it are outside this and keep the game's usual look. */
-.ld-lantern > :is(.ld-tags, .ld-fight) {
-  --hp: #ec6a55;
-  --blk: #a9ccff;
-  --heal: #b9e2a4;
-  --buf: #ffcf87;
-  --rune: #ffb95e;
-  color: var(--lan-text);
-  font-family: var(--lan-font);
-  font-weight: 400;
-}
-.ld-fight > dialog {
-  font-family: var(--font-sans);
 }
 /* Portrait: two overlapping rows of cards, with the buttons under them. */
 @media (orientation: portrait) {
@@ -125,16 +84,14 @@
   }
 }
 
-:root.ld-locked:has(.ld-lantern),
-:root.ld-locked:has(.ld-lantern) body {
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
 /* ---------- the scene ---------- */
 .ld-fight {
   position: absolute;
   inset: 0;
+  font-family: var(--lan-font);
+}
+.ld-fight > :is(dialog, aside) {
+  font-family: var(--font-sans);
 }
 .ld-sewer {
   position: absolute;
@@ -177,70 +134,6 @@
   31% { opacity: 0.72; }
   38% { opacity: 0.95; }
   70% { opacity: 0.78; }
-}
-
-/* ---------- counters, hung from the pipe ---------- */
-.ld-tags {
-  position: absolute;
-  z-index: 6;
-  inset: var(--tag-y) calc(var(--px) + var(--side-panel)) auto var(--px);
-  display: flex;
-  gap: clamp(6px, 1.2dvw, 16px);
-  max-width: 1400px;
-  margin-inline: auto;
-}
-.ld-tag {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: var(--tag-h);
-  height: var(--tag-h);
-  padding: 0 clamp(9px, 1.4dvw, 18px);
-  border: 0;
-  border-radius: 13px 13px 10px 10px;
-  background: var(--felt) center / 260px, var(--lan-cream);
-  background-blend-mode: multiply;
-  color: var(--lan-ink);
-  font: 400 21px/1 var(--lan-font);
-  white-space: nowrap;
-  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-.ld-tag::before {
-  /* the string, from the pipe (or from above the screen) down to the tag */
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% - 6px);
-  width: 2px;
-  height: calc(var(--tag-y) - var(--pipe-y) + 12px);
-  margin-left: -1px;
-  background: #d9b27a;
-}
-.ld-tag small {
-  font-size: 15px;
-}
-.ld-tag img {
-  width: 26px;
-  height: 26px;
-  margin: -4px 0 -4px -4px;
-  object-fit: contain;
-}
-.ld-tag-deck {
-  margin-left: auto;
-}
-button.ld-tag:active {
-  translate: 0 2px;
-}
-@media (min-width: 900px) and (min-height: 600px) {
-  .ld-tag {
-    --tag-h: 48px;
-    font-size: 25px;
-  }
-  .ld-tag small {
-    font-size: 18px;
-  }
 }
 
 /* ---------- the score, glowing in the tunnel ---------- */
@@ -549,7 +442,7 @@ button.ld-tag:active {
 }
 .ld-enemy .ld-hp-fill,
 .ld-hp.low .ld-hp-fill {
-  background: repeating-linear-gradient(100deg, var(--hp) 0 9px, rgba(60, 5, 0, 0.75) 9px 11px);
+  background: repeating-linear-gradient(100deg, #ec6a55 0 9px, rgba(60, 5, 0, 0.75) 9px 11px);
 }
 .ld-hp.low .ld-hp-fill {
   animation: ld-low 0.85s ease-in-out infinite;
@@ -659,80 +552,6 @@ button.ld-tag:active {
   position: relative;
   height: var(--hand-h);
 }
-.ld-fc {
-  position: relative;
-  display: block;
-  width: var(--cw, 90px);
-  aspect-ratio: 5 / 7;
-  padding: 0;
-  border: 0;
-  border-radius: calc(var(--cw, 90px) * 0.13);
-  background: var(--p-blade) center / cover no-repeat;
-  color: #fff6e0;
-  font: 400 clamp(22px, calc(var(--cw, 90px) * 0.33), 44px) / 1 var(--lan-font);
-  text-align: left;
-  box-shadow: -3px 5px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(255, 240, 210, 0.32);
-}
-.ld-fc.s-blade { background-image: url('./art/fight/card-blade.webp'); }
-.ld-fc.s-shield { background-image: url('./art/fight/card-shield.webp'); }
-.ld-fc.s-herb { background-image: url('./art/fight/card-herb.webp'); }
-.ld-fc.s-rune { background-image: url('./art/fight/card-rune.webp'); }
-.ld-fc-rank {
-  position: absolute;
-  left: 8%;
-  top: 5%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  text-shadow: 0 2px 0 rgba(30, 10, 0, 0.65), 0 0 6px rgba(30, 10, 0, 0.6);
-}
-.ld-fc-rank svg {
-  width: 0.62em;
-  height: 0.62em;
-  overflow: visible;
-  filter: drop-shadow(0 1.5px 0 rgba(30, 10, 0, 0.7));
-}
-.ld-fc-rank svg path {
-  stroke-width: 2.4;
-}
-/* what is special about the card, on a scrap of cream felt */
-.ld-fc-marks {
-  position: absolute;
-  left: 5%;
-  top: calc(5% + 1.85em);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-.ld-fc-mod,
-.ld-fc-bonus {
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: var(--lan-cream);
-  color: var(--lan-ink);
-  font-size: 12px;
-  line-height: 1.15;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-.ld-fc-bonus {
-  background: var(--lan-honey);
-}
-.ld-fc.m-glass::after {
-  /* Bubble: a wet shine over the whole card */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle at 26% 14%, rgba(255, 255, 255, 0.5), transparent 34%), linear-gradient(135deg, rgba(190, 230, 255, 0.34), transparent 50%, rgba(190, 230, 255, 0.28));
-  box-shadow: inset 0 0 0 2px rgba(200, 235, 255, 0.75);
-  pointer-events: none;
-}
-.ld-fc.m-gilded {
-  box-shadow: -3px 5px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 3px #f3c24f;
-}
-
 .ld-hand .ld-fc,
 .ld-slot {
   position: absolute;
@@ -749,12 +568,6 @@ button.ld-tag:active {
 .ld-hand .ld-fc[aria-pressed='true'] {
   transform: translateY(calc(var(--lift) * -1));
   filter: none;
-  box-shadow: -3px 5px 10px rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px rgba(255, 240, 210, 0.4), 0 0 0 3px var(--lan-pick), 0 0 22px rgba(255, 180, 70, 0.75);
-}
-.ld-hand .ld-fc:focus-visible,
-.ld-lantern :is(.ld-act, .ld-tag, .ld-board-more, .ld-intent, .ld-fx):focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
 }
 .ld-ent-btn:focus-visible {
   outline: none;
@@ -842,12 +655,6 @@ button.ld-tag:active {
   30% { opacity: 1; transform: translate(-50%, 0) scale(1.1) rotate(-1deg); }
   100% { opacity: 0; transform: translate(-50%, -60px) scale(0.7) rotate(3deg); }
 }
-.ld-lantern .ld-shard .ld-fc {
-  width: 100%;
-  height: 100%;
-  box-shadow: 0 0 0 2px #bfe6ff, 0 0 24px #bfe6ff;
-}
-
 /* ---------- buttons ---------- */
 .ld-actions {
   display: grid;
@@ -946,33 +753,147 @@ button.ld-tag:active {
 }
 
 /* ---------- details, beside the fight on wide screens ---------- */
-.ld-panel.ld-side {
+.ld-side {
   position: absolute;
   z-index: 8;
   inset: var(--pt) var(--px) var(--pb) auto;
   width: 328px;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   padding: 14px 16px;
-  border-radius: 16px;
-  font: 400 15px / 1.5 var(--font-sans);
+  border-radius: 18px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-  /* a shade darker than elsewhere, to stay readable at small sizes */
-  --muted: #65543f;
-  --faint: #6d5c47;
 }
 .ld-side .ld-tabs {
   gap: 5px;
-  margin-right: 42px;
+  margin-right: 50px;
 }
 .ld-side .ld-tab {
   padding: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ld-side-x {
   position: absolute;
-  top: 15px;
+  top: 14px;
   right: 12px;
+}
+
+/* ---------- the title screen ---------- */
+@media (orientation: portrait) {
+  .ld.ld-lantern.ld-title {
+    --foot: calc(100dvh - var(--pb) - clamp(262px, 36dvh, 330px));
+    --fs: min(60dvw, calc(var(--foot) * 0.58), 460px);
+  }
+}
+@media (orientation: landscape) {
+  .ld.ld-lantern.ld-title {
+    --foot: calc(100dvh - var(--pb) - clamp(118px, 25dvh, 210px));
+  }
+}
+.ld-title .ld-tag {
+  font-size: clamp(15px, 4.4dvw, 21px);
+}
+.ld-title .ld-tag small {
+  font-size: 0.8em;
+}
+.ld-title .ld-ent-btn {
+  pointer-events: none;
+}
+.ld-logo {
+  position: absolute;
+  z-index: 3;
+  left: var(--mid);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.14em;
+  color: var(--lan-glow);
+  line-height: 1;
+  text-shadow: 0 0 0.32em rgba(255, 170, 50, 0.75), 0 0.04em 0 #8a4c08, 0 0.09em 0.16em rgba(0, 0, 0, 0.8);
+}
+.ld-logo-mark {
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  filter: drop-shadow(0 0 8px rgba(255, 170, 50, 0.7));
+}
+.ld-legend-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  translate: -50% 0;
+  color: var(--lan-honey);
+}
+.ld-title-dock {
+  position: absolute;
+  z-index: 5;
+  inset: auto var(--px) var(--pb);
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+.ld-title-dock > p {
+  max-width: 520px;
+  margin-inline: auto;
+  text-wrap: balance;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.ld-title-btns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.ld-title-btns .ld-btn {
+  flex: 1 1 0;
+  max-width: 230px;
+  min-height: 56px;
+  padding-inline: 8px;
+  font-size: clamp(17px, 5.2dvw, 20px);
+  white-space: nowrap;
+}
+.ld-title-btns .ld-pri {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 23px;
+}
+@media (orientation: portrait) {
+  .ld-logo {
+    /* just under the fighters' feet */
+    top: calc(var(--foot) + 6px);
+    font-size: clamp(50px, min(17.5dvw, 9dvh), 120px);
+  }
+  .ld-title-btns {
+    flex-wrap: wrap;
+  }
+  .ld-title-btns .ld-pri {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .ld-title-btns .ld-btn:not(.ld-pri) {
+    max-width: none;
+  }
+}
+@media (orientation: landscape) {
+  .ld-logo {
+    /* a sign across the tunnel's arch */
+    left: calc(var(--mid) + var(--sw) * var(--tunnel-x));
+    top: max(calc(var(--top) + var(--sh) * 0.275), calc(var(--pt) + 4px));
+    flex-direction: column;
+    gap: 0;
+    font-size: clamp(50px, calc(var(--sw) * 0.067), 24dvh);
+  }
+  .ld-logo-mark {
+    width: 0.62em;
+    height: 0.62em;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ld-title-dock > p:first-child {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

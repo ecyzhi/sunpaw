@@ -990,7 +990,7 @@ button.ld-tag:active {
 .ld-relic-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 6px 14px;
+  gap: 12px 14px;
   align-items: center;
   padding: 12px 14px;
   border-radius: 15px;
@@ -1013,6 +1013,41 @@ button.ld-tag:active {
   color: var(--lan-ink);
   box-shadow: inset 0 0 0 3px rgba(90, 45, 5, 0.35);
 }
+/* a relic's felt picture, in a ring that tells how rare it is */
+.ld-relic-card {
+  --ring: #b9a27a;
+}
+.ld-relic-card.r-uncommon {
+  --ring: #6fa8dc;
+}
+.ld-relic-card.r-rare {
+  --ring: var(--lan-honey);
+}
+.ld-relic-art {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 17px;
+  overflow: hidden;
+  background: #1f4a48;
+  box-shadow: 0 0 0 3px var(--ring), 0 4px 9px rgba(0, 0, 0, 0.4);
+}
+.r-rare .ld-relic-art {
+  box-shadow: 0 0 0 3px var(--ring), 0 0 16px rgba(255, 176, 60, 0.55);
+}
+.ld-relic-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* a relic you have just found, on its own */
+.ld-room-treasure .ld-relic-art,
+.ld-room-reward .ld-relic-art,
+.ld-outcome .ld-relic-art {
+  width: 92px;
+  height: 92px;
+  border-radius: 21px;
+}
 .ld-rarity {
   margin-left: 8px;
   font-size: 13px;
@@ -1029,6 +1064,18 @@ button.ld-tag:active {
 .ld-locked-item .ld-relic-icon {
   background: var(--surface-2);
   color: var(--muted);
+}
+.ld-locked-item .ld-relic-art {
+  color: #fff1d2;
+  box-shadow: 0 0 0 3px var(--line);
+}
+.ld-locked-item .ld-relic-art img {
+  filter: grayscale(1) brightness(0.38);
+}
+.ld-locked-item .ld-relic-art svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
 }
 .ld-lock-note {
   margin-top: 4px;

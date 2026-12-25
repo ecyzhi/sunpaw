@@ -46,7 +46,7 @@ import {
 import { Icon, iconPath } from './icons';
 import { artOf, EnemySprite, Fighter, fighterBox, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
-import { ROOMS, UI, type RoomArt } from './ui-art';
+import { RELIC_ART, ROOMS, UI, type RoomArt } from './ui-art';
 import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource/bagel-fat-one/latin-400.css';
@@ -1868,10 +1868,12 @@ function ModNotes({ cards }: { cards: Card[] }) {
 
 function RelicCard({ id, locked, children }: { id: string; locked?: boolean; children?: ReactNode }) {
   const r = relicById(id);
+  const art = RELIC_ART[id];
   return (
-    <div className={`ld-relic-card${locked ? ' ld-locked-item' : ''}`}>
-      <span className="ld-relic-icon">
-        <Icon name={locked ? 'lock' : r.icon} size={26} />
+    <div className={`ld-relic-card r-${r.rarity}${locked ? ' ld-locked-item' : ''}`}>
+      <span className={`ld-relic-icon${art ? ' ld-relic-art' : ''}`}>
+        {art && <img src={art} alt="" width={168} height={168} loading="lazy" decoding="async" draggable={false} />}
+        {(locked || !art) && <Icon name={locked ? 'lock' : r.icon} size={26} />}
       </span>
       <div>
         <b>{r.name}</b>

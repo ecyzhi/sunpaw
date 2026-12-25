@@ -1188,8 +1188,8 @@ function BattleView(props: {
           <button type="button" className="ld-act ld-act-sort" onClick={() => setBySuit(!bySuit)} aria-label={`Sort by ${bySuit ? 'rank' : 'suit'}`} title={`Sort by ${bySuit ? 'rank' : 'suit'}`}>
             <Icon name="sort" size={22} />
           </button>
-          <button type="button" className="ld-act ld-act-end" disabled={busy} onClick={onEnd}>
-            End turn
+          <button type="button" className="ld-act ld-act-end" disabled={busy} onClick={onEnd} aria-label="Skip: end your turn" title="End your turn. The enemy acts.">
+            Skip
           </button>
           <button type="button" className="ld-act ld-act-play" data-sfx="off" disabled={!score || !b.plays || dying} onClick={playNow}>
             Play hand<small>{b.plays} left</small>

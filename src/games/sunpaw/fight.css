@@ -736,6 +736,14 @@
 .ld-act small {
   font: 700 13px / 1.1 var(--font-sans);
 }
+/* black on a dark floor: a pale edge keeps its shape */
+.ld-act-end {
+  background-color: var(--lan-black);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(255, 241, 210, 0.3);
+}
+.ld-act-discard {
+  background-color: var(--lan-red);
+}
 .ld-act-play {
   background-color: var(--lan-honey);
   color: var(--lan-ink);

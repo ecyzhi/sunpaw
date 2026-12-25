@@ -19,38 +19,39 @@ import Sunpaw from '../games/sunpaw/Sunpaw';
   </div>
 </Base>
 
+<style is:global>
+  /* The page is the game and nothing else. It is night in the sewer on both
+     themes, so the page is dark from the first paint, and never scrolls. */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #081315;
+  }
+</style>
+
 <style>
-  /* The page is the game and nothing else: it fills the window (viewport-fit=cover)
-     and keeps clear of the notch, the home indicator and the rounded corners.
-     The game sizes itself from --ld-pt and --ld-pb (see .ld-fit in game.css). */
+  /* The game fills the window (viewport-fit=cover) and keeps its content clear of
+     the notch and the home indicator with --ld-pt and --ld-pb (see .ld in game.css). */
   .page {
-    --ld-hdr: 0px;
     --ld-pt: max(12px, env(safe-area-inset-top));
     --ld-pb: max(12px, env(safe-area-inset-bottom));
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: var(--ld-pt) max(14px, env(safe-area-inset-right)) var(--ld-pb) max(14px, env(safe-area-inset-left));
   }
   /* iPhone Safari draws a soft blur under the status bar (about 40px deep)
-     over the page, so the game starts below it. */
+     over the page, so the game's counters start below it. */
   @supports (-webkit-touch-callout: none) {
     .page {
       --ld-pt: max(28px, calc(env(safe-area-inset-top) + 44px));
       --ld-pb: max(16px, env(safe-area-inset-bottom));
     }
   }
-  @media (max-width: 480px) {
-    .page {
-      padding-left: max(10px, env(safe-area-inset-left));
-      padding-right: max(10px, env(safe-area-inset-right));
-    }
-  }
   .loading {
-    min-height: calc(100dvh - var(--ld-pt) - var(--ld-pb));
+    height: 100dvh;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--faint);
-    font-size: 13px;
+    color: #b9ad8d;
+    font-size: 14px;
   }
 </style>

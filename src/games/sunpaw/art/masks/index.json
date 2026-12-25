@@ -1,0 +1,90 @@
+{
+  "ash-hound": {
+    "head": 0.081,
+    "feet": 0.924
+  },
+  "barrow-ogre": {
+    "head": 0.07,
+    "feet": 0.93
+  },
+  "beru": {
+    "head": 0.076,
+    "feet": 0.922
+  },
+  "bog-wight": {
+    "head": 0.125,
+    "feet": 0.872
+  },
+  "cave-bats": {
+    "head": 0.188,
+    "feet": 0.812
+  },
+  "crow-bandit": {
+    "head": 0.094,
+    "feet": 0.906
+  },
+  "hollow-king": {
+    "head": 0.07,
+    "feet": 0.93
+  },
+  "honey-badger": {
+    "head": 0.104,
+    "feet": 0.911
+  },
+  "lantern-moth": {
+    "head": 0.221,
+    "feet": 0.779
+  },
+  "mire-troll": {
+    "head": 0.138,
+    "feet": 0.865
+  },
+  "mirror-wraith": {
+    "head": 0.073,
+    "feet": 0.927
+  },
+  "mossy-skunk": {
+    "head": 0.091,
+    "feet": 0.911
+  },
+  "night-bats": {
+    "head": 0.281,
+    "feet": 0.719
+  },
+  "old-tortoise": {
+    "head": 0.096,
+    "feet": 0.911
+  },
+  "prickly-hog": {
+    "head": 0.107,
+    "feet": 0.911
+  },
+  "puddle-frog": {
+    "head": 0.089,
+    "feet": 0.911
+  },
+  "raccoon": {
+    "head": 0.07,
+    "feet": 0.93
+  },
+  "rust-sentinel": {
+    "head": 0.073,
+    "feet": 0.924
+  },
+  "sneaky-pup": {
+    "head": 0.091,
+    "feet": 0.911
+  },
+  "spore-witch": {
+    "head": 0.099,
+    "feet": 0.919
+  },
+  "sunset-moth": {
+    "head": 0.237,
+    "feet": 0.763
+  },
+  "toad-queen": {
+    "head": 0.094,
+    "feet": 0.911
+  }
+}

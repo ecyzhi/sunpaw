@@ -24,7 +24,7 @@ const base = `${import.meta.env.BASE_URL}/`.replace(/\/\/+/g, '/');
     <meta name="viewport" content={`width=device-width, initial-scale=1${coverSafeArea ? ', viewport-fit=cover' : ''}`} />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0D0E11" />
+    <meta name="theme-color" content="#081315" />
     <script is:inline>
       // Pick the theme before first paint so there is no flash: a saved choice
       // wins, otherwise follow the system setting (and keep following it).
@@ -41,8 +41,6 @@ const base = `${import.meta.env.BASE_URL}/`.replace(/\/\/+/g, '/');
         };
         var apply = function (t) {
           root.dataset.theme = t;
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', t === 'light' ? '#F6F7F9' : '#0D0E11');
           window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
         };
         apply(saved() || (mq.matches ? 'light' : 'dark'));

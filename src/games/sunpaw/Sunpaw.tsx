@@ -44,13 +44,14 @@ import {
   type Stats,
 } from './engine';
 import { Icon, iconPath } from './icons';
-import { beruArt, EnemySprite, PeddlerSprite, PlayerSprite } from './sprites';
+import { artOf, EnemySprite, Fighter, fighterBox, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
 import { ROOMS, UI, type RoomArt } from './ui-art';
 import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
-import '@fontsource-variable/fredoka';
+import '@fontsource/bagel-fat-one/latin-400.css';
 import './game.css';
+import './fight.css';
 
 type Float = Fx & { key: number };
 type Picker = { title: string; note: string; onPick: (id: number) => void } | null;
@@ -79,6 +80,8 @@ export default function Sunpaw() {
   const [picker, setPicker] = useState<Picker>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [bySuit, setBySuit] = useState(false);
+  // Wide screens can keep the details open beside the fight; it stays open from fight to fight.
+  const [showSide, setShowSide] = useState(false);
   const [battleEnding, setBattleEnding] = useState(false);
   const [snd, setSnd] = useState<SoundSettings>(() => loadSoundSettings());
   const [showSettings, setShowSettings] = useState(false);
@@ -87,7 +90,6 @@ export default function Sunpaw() {
   runRef.current = run;
   const floatKey = useRef(0);
   const endTimer = useRef<number | null>(null);
-  const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => saveRun(run), [run]);
 
@@ -126,19 +128,6 @@ export default function Sunpaw() {
     },
     [],
   );
-
-  const inRun = playing && !!run;
-  useEffect(() => {
-    if (inRun) window.scrollTo({ top: 0 });
-  }, [inRun]);
-
-  // In portrait the fight and the map fit exactly, so the page doesn't scroll at all.
-  const locked = inRun && (run?.screen === 'battle' || run?.screen === 'map' || battleEnding);
-  useEffect(() => {
-    document.documentElement.classList.toggle('ld-locked', locked);
-    if (locked) window.scrollTo({ top: 0 });
-    return () => document.documentElement.classList.remove('ld-locked');
-  }, [locked]);
 
   // The page is already all game; full screen also hides the browser's own bars,
   // where the browser allows it (not on iPhone, whose Safari has no full screen for pages).
@@ -179,7 +168,6 @@ export default function Sunpaw() {
           ? { ...profile, bestEndless: Math.max(profile.bestEndless ?? 0, next.best) }
           : { ...profile, bestFloor: Math.max(profile.bestFloor, next.best), wins: profile.wins + (next.screen === 'won' ? 1 : 0) };
       }
-      window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
     }
     if (profile !== statsRef.current) {
       statsRef.current = profile;
@@ -266,14 +254,22 @@ export default function Sunpaw() {
 
   if (!playing || !run) {
     return (
-      <Title run={run} stats={stats} fs={fs} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)} onHelp={() => setShowHelp(true)}>
+      <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)} onHelp={() => setShowHelp(true)}>
         {showGallery && <Gallery run={run} stats={stats} onClose={() => setShowGallery(false)} />}
         {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
         {setup && <RunSetup mode={setup} stats={stats} replaces={!!run} onStart={beginRun} onClose={() => setSetup(null)} />}
         {showSettings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
-            <ThemePanel />
             <SoundPanel snd={snd} setSnd={setSnd} />
+            <ThemePanel />
+            {fs.can && (
+              <div className="ld-row">
+                <button type="button" className="ld-btn" onClick={fs.toggle}>
+                  <Icon name={fs.on ? 'shrink' : 'expand'} size={16} />
+                  {fs.on ? 'Exit full screen' : 'Full screen'}
+                </button>
+              </div>
+            )}
           </Modal>
         )}
         {showHelp && (
@@ -296,57 +292,19 @@ export default function Sunpaw() {
         })()
       : null;
 
+  const openDeck = () => {
+    setDeckTab('cards');
+    setShowDeck(true);
+  };
+  // fight.css sizes the cards, and from them the whole scene, by how many cards the hand can hold.
+  const holds = inBattle && run.battle ? Math.max(handSize(run), run.battle.hand.length) : 0;
+
   return (
-    <div className={`ld ld-fit${inBattle || run.screen === 'map' ? ' ld-fill' : ''}`} ref={topRef}>
-      <div className="ld-top">
-        <div className="ld-hud">
-          <HudStat icon="heart" art="hud-heart" label={`Health ${run.hp} of ${run.max}`} cls="hp">
-            <b>{run.hp}</b>
-            <span className="ld-max">/{run.max}</span>
-            <i className="ld-hud-bar" style={{ '--v': `${(100 * run.hp) / run.max}%` } as CSSProperties} />
-          </HudStat>
-          <HudStat icon="gold" art="hud-coin" label={`${run.gold} gold`} cls="gold">
-            <b>{run.gold}</b>
-          </HudStat>
-          <HudStat icon="lantern" art="hud-floor" label={isEndless(run) ? `Endless depth ${depthOf(run) + 1}, floor ${floorOf(run) || 0} of ${FLOORS}` : `Floor ${floorOf(run) || 0} of ${FLOORS}`} cls="floor">
-            {isEndless(run) && <span className="ld-hud-depth">D{depthOf(run) + 1}</span>}
-            <b>{floorOf(run) || 0}</b>
-            <span className="ld-max">/{FLOORS}</span>
-          </HudStat>
-          {spiceOf(run) > 0 && (
-            <HudStat icon="pepper" art="hud-spice" label={`Spice ${spiceOf(run)}`} cls="spice">
-              <b>{spiceOf(run)}</b>
-            </HudStat>
-          )}
-        </div>
-        <div className="ld-top-actions">
-          <button
-            type="button"
-            className="ld-icon-btn ld-deck-btn"
-            onClick={() => {
-              setDeckTab('cards');
-              setShowDeck(true);
-            }}
-            aria-label={pile ? `Your deck: ${pile.left} of ${run.deck.length} cards left to draw` : `Your deck, ${run.deck.length} cards`}
-          >
-            {UI['hud-deck'] ? <img className="ld-hud-art" src={UI['hud-deck']} alt="" width={40} height={40} draggable={false} /> : <Icon name="deck" size={17} />}
-            <span className="mono">{pile ? `${pile.left}/${run.deck.length}` : run.deck.length}</span>
-          </button>
-          <button
-            type="button"
-            className="ld-icon-btn"
-            onClick={() => setSnd({ ...snd, muted: !snd.muted })}
-            aria-label={snd.muted ? 'Turn sound on' : 'Mute sound'}
-            aria-pressed={snd.muted}
-            title={snd.muted ? 'Sound off' : 'Sound on'}
-          >
-            <Icon name={snd.muted ? 'mute' : 'sound'} size={18} />
-          </button>
-          <button type="button" className="ld-icon-btn" onClick={() => setConfirmQuit(true)} aria-label="Menu">
-            <Icon name="menu" size={18} />
-          </button>
-        </div>
-      </div>
+    <div
+      className={inBattle ? 'ld ld-lantern' : 'ld'}
+      style={holds ? ({ '--n': holds, '--half': Math.ceil(holds / 2) } as CSSProperties) : undefined}
+    >
+      <Tags run={run} left={pile?.left} fighting={inBattle} onDeck={openDeck} onMenu={() => setConfirmQuit(true)} />
 
       {shatters.map((f, i) => (
         <div key={f.key} className="ld-shatter" role="status" style={{ marginTop: i * 40 }}>
@@ -371,6 +329,8 @@ export default function Sunpaw() {
           bySuit={bySuit}
           setBySuit={setBySuit}
           dying={battleEnding}
+          showSide={showSide}
+          setShowSide={setShowSide}
           onPlay={() => {
             const ids = sel;
             setSel([]);
@@ -484,6 +444,13 @@ export default function Sunpaw() {
       {confirmQuit && (
         <Modal title="Menu" onClose={() => setConfirmQuit(false)}>
           <p className="ld-muted">Your run is saved on this device. You can leave and pick it up later.</p>
+          <button type="button" className="ld-menu-link" onClick={() => setSnd({ ...snd, muted: !snd.muted })} aria-pressed={!snd.muted}>
+            <Icon name={snd.muted ? 'mute' : 'sound'} size={17} />
+            <span>
+              <b>Sound is {snd.muted ? 'off' : 'on'}</b>
+              <span className="ld-muted">Tap to {snd.muted ? 'turn it on' : 'mute it'}. Volume is in Settings.</span>
+            </span>
+          </button>
           <button
             type="button"
             className="ld-menu-link"
@@ -569,34 +536,76 @@ export default function Sunpaw() {
 /* ---------- HUD and room frames ---------- */
 
 /** One stat on the HUD: a felt icon (or the line icon until the art exists) beside its value. */
-function HudStat({ icon, art, label, cls, children }: { icon: string; art: string; label: string; cls: string; children: ReactNode }) {
+/** The counters, felt tags hung from the pipe on every screen of a run. In a fight, health is under Beru instead. */
+function Tags({ run, left, fighting, onDeck, onMenu }: { run: Run; left?: number; fighting: boolean; onDeck: () => void; onMenu: () => void }) {
+  const floor = floorOf(run) || 1;
+  const depth = depthOf(run) + 1;
+  const spice = spiceOf(run);
+  const pic = (name: string, icon: string, cls = '') =>
+    UI[name] ? <img className={cls} src={UI[name]} alt="" width={26} height={26} draggable={false} /> : <Icon name={icon} size={18} />;
+  const floorLabel = isEndless(run) ? `Endless depth ${depth}, floor ${floor} of ${FLOORS}` : `Floor ${floor} of ${FLOORS}`;
   return (
-    <span className={`ld-hud-stat ${cls}`} title={label} aria-label={label} role="img">
-      <span className="ld-hud-icon" aria-hidden="true">
-        {UI[art] ? <img className="ld-hud-art" src={UI[art]} alt="" width={64} height={64} draggable={false} /> : <Icon name={icon} size={18} />}
+    <div className={`ld-tags${!fighting && (spice > 0 || run.max > 99 || run.gold > 99) ? ' ld-tight' : ''}`}>
+      {!fighting && (
+        <span className="ld-tag" role="img" aria-label={`Health ${run.hp} of ${run.max}`} title={`Health ${run.hp} of ${run.max}`}>
+          {pic('hud-heart', 'heart')}
+          <span>
+            {run.hp}
+            <small className="ld-of">/{run.max}</small>
+          </span>
+        </span>
+      )}
+      <span className="ld-tag" role="img" aria-label={`${run.gold} gold`} title={`${run.gold} gold`}>
+        {pic('hud-coin', 'gold')}
+        {run.gold}
       </span>
-      <span className="ld-hud-val" aria-hidden="true">
-        {children}
+      <span className="ld-tag" role="img" aria-label={floorLabel} title={floorLabel}>
+        {pic('hud-floor', 'lantern', 'ld-tag-pic')}
+        <small className={isEndless(run) ? '' : 'ld-word'}>{isEndless(run) ? `D${depth}` : 'Floor'}</small>
+        {floor}
       </span>
-    </span>
+      {spice > 0 && (
+        <span className="ld-tag" role="img" aria-label={`Spice ${spice}`} title={`Spice ${spice}`}>
+          {pic('hud-spice', 'pepper')}
+          {spice}
+        </span>
+      )}
+      <button type="button" className="ld-tag ld-tag-deck" onClick={onDeck} aria-label={left == null ? `Your deck, ${run.deck.length} cards` : `Your deck: ${left} of ${run.deck.length} cards left to draw`}>
+        {pic('hud-deck', 'deck', 'ld-tag-pic')}
+        <small className="ld-word">Deck</small>
+        {left ?? run.deck.length}
+      </button>
+      <button type="button" className="ld-tag" onClick={onMenu} aria-label="Menu">
+        <Icon name="menu" size={22} />
+      </button>
+    </div>
   );
 }
 
-/** A room: its illustrated scene with the name on a felt ribbon, and the paper panel with what you can do there. */
-function RoomFrame({ art, title, sub, sprite, children, cls = '' }: { art: RoomArt; title: string; sub?: ReactNode; sprite?: ReactNode; children: ReactNode; cls?: string }) {
+/** A room: its own corner of the sewer behind, and what you can do there in front. */
+function RoomFrame({ art, title, sub, guest, beru = true, children }: { art: RoomArt; title: string; sub?: ReactNode; guest?: string; beru?: boolean; children: ReactNode }) {
   const src = ROOMS[art];
   return (
-    <div className={`ld-roomx ld-room-${art} ${cls}`}>
-      <figure className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined}>
-        {sprite && <span className="ld-scene-sprite ld-sprite">{sprite}</span>}
-        <figcaption className="ld-ribbon">
-          <h3>{title}</h3>
-        </figcaption>
-      </figure>
-      <section className="ld-panel ld-room">
-        {sub && <p className="ld-room-sub">{sub}</p>}
-        {children}
-      </section>
+    <div className={`ld-roomx ld-room-${art}`}>
+      <div className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined} aria-hidden="true">
+        {beru && (
+          <span className="ld-guest ld-guest-beru" style={fighterBox('beru')}>
+            <Fighter id="beru" label="" />
+          </span>
+        )}
+        {guest && (
+          <span className="ld-guest" style={fighterBox(guest)}>
+            <Fighter id={guest} label="" />
+          </span>
+        )}
+      </div>
+      <div className="ld-room-scroll">
+        <section className="ld-room">
+          <h2 className="ld-room-title">{title}</h2>
+          {sub && <p className="ld-room-sub">{sub}</p>}
+          {children}
+        </section>
+      </div>
     </div>
   );
 }
@@ -620,35 +629,57 @@ function SunPawMark() {
   );
 }
 
-function Title({ run, stats, fs, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; fs: Fullscreen; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
+function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
   const legend = goalsDone(stats).has('spice10');
   return (
-    <div className="ld ld-title">
-      <div className="ld-title-art" role="img" aria-label="Beru the baby sun bear facing the Rat King across a golden-lit sewer." />
-      <div className="ld-title-tools">
-        <ThemeButton />
-        {fs.can && (
-          <button type="button" className="ld-icon-btn" onClick={fs.toggle} aria-label={fs.on ? 'Exit full screen' : 'Full screen'} title={fs.on ? 'Exit full screen' : 'Full screen'}>
-            <Icon name={fs.on ? 'shrink' : 'expand'} size={18} />
-          </button>
-        )}
+    <div className="ld ld-lantern ld-title">
+      <div className="ld-sewer" aria-hidden="true" />
+      <nav className="ld-tags" aria-label="More">
+        <button type="button" className="ld-tag" onClick={onGoals}>
+          Goals
+          <small>
+            {goalsDone(stats).size}/{GOALS.length}
+          </small>
+        </button>
+        <button type="button" className="ld-tag" onClick={onGallery}>
+          Gallery
+        </button>
+        <button type="button" className="ld-tag ld-tag-deck" onClick={onHelp} aria-label="How to play">
+          Help
+        </button>
+        <button type="button" className="ld-tag" onClick={onSettings}>
+          Settings
+        </button>
+      </nav>
+      <div className="ld-ent ld-player" style={fighterBox('beru')}>
+        <span className="ld-ent-btn">
+          <Fighter id="beru" label="Beru the baby sun bear" />
+        </span>
       </div>
-      <div className="ld-title-body">
-        <h2 className="ld-logo">
-          Sunpaw
-          <SunPawMark />
-          {legend && (
-            <span className="ld-legend-badge" title="Sun bear legend: you beat spice 10">
-              <Icon name="crown" size={26} title="Sun bear legend" />
-            </span>
-          )}
-        </h2>
-        <p className="ld-muted">One baby sun bear, twelve floors of sewer, forty cards. Play poker hands to win back the town’s honey from the Rat King.</p>
-        <div className="ld-row">
+      <div className="ld-ent ld-enemy ld-boss" style={fighterBox('hollow-king')}>
+        <span className="ld-ent-btn">
+          <Fighter id="hollow-king" label="The Rat King, holding the town’s honey" />
+        </span>
+      </div>
+      <h2 className="ld-logo">
+        <SunPawMark />
+        Sunpaw
+        {legend && (
+          <span className="ld-legend-badge" title="Sun bear legend: you beat spice 10">
+            <Icon name="crown" size={30} title="Sun bear legend" />
+          </span>
+        )}
+      </h2>
+      <div className="ld-title-dock">
+        {!run && <p>Play poker hands down twelve floors of sewer and win back the town’s honey from the Rat King.</p>}
+        <div className="ld-title-btns">
           {run && (
             <button type="button" className="ld-btn ld-pri" onClick={onContinue}>
-              Continue · {isEndless(run) ? `endless, depth ${depthOf(run) + 1} floor ${floorOf(run) || 1}` : `floor ${floorOf(run) || 1}`}
-              {spiceOf(run) ? `, spice ${spiceOf(run)}` : ''}
+              Continue
+              <small>
+                {isEndless(run) ? `Endless, depth ${depthOf(run) + 1}, floor ${floorOf(run) || 1}` : `Floor ${floorOf(run) || 1}`}
+                {spiceOf(run) ? `, spice ${spiceOf(run)}` : ''}
+              </small>
             </button>
           )}
           <button type="button" className={run ? 'ld-btn' : 'ld-btn ld-pri'} onClick={onNew}>
@@ -657,31 +688,8 @@ function Title({ run, stats, fs, onNew, onEndless, onContinue, onGallery, onGoal
           <button type="button" className="ld-btn" onClick={onEndless}>
             Endless run
           </button>
-          <button type="button" className="ld-btn" onClick={onGoals}>
-            Goals
-            <span className="ld-count mono">
-              {goalsDone(stats).size}/{GOALS.length}
-            </span>
-          </button>
-          <button type="button" className="ld-btn" onClick={onGallery}>
-            Gallery
-          </button>
-          <button type="button" className="ld-btn" onClick={onHelp}>
-            How to play
-          </button>
-          <button type="button" className="ld-btn" onClick={onSettings}>
-            Settings
-          </button>
         </div>
-        <p className="ld-note">Endless: after the Rat King a deeper, harder sewer begins. The peddler also sells max HP. How deep can you go?</p>
-        {run && <p className="ld-note">Starting a new run replaces the saved one.</p>}
-        {stats.runs > 0 && (
-          <p className="ld-note mono">
-            runs {stats.runs} · wins {stats.wins} · deepest floor {stats.bestFloor}
-            {stats.bestEndless ? ` · endless best ${endlessLabel(stats.bestEndless)}` : ''}
-            {(stats.bestSpice ?? -1) > 0 ? ` · hottest win spice ${stats.bestSpice}` : ''}
-          </p>
-        )}
+        {run && <p className="ld-note">A new run replaces the saved one.</p>}
       </div>
       {children}
     </div>
@@ -703,15 +711,18 @@ const NODE_NAMES: Record<string, string> = {
   boss: 'The Rat King',
 };
 
+/** The sewer from the side: copper pipes between the rooms, floor 1 at the top and the Rat King at the bottom.
+ *  The way you came runs with honey. */
 function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) {
-  const W = 400;
-  const ROW = 66;
-  const H = FLOORS * ROW + 20;
+  const roomy = useMedia('(min-width: 800px) and (orientation: landscape)');
+  const [X0, COL, ROW, R] = roomy ? [96, 164, 96, 28] : [68, 92, 82, 24];
+  const W = roomy ? 660 : 400;
+  const H = (FLOORS - 1) * ROW + 130;
   const can = reachable(run);
   const pos = (id: number) => {
     const n = run.map[id];
     const jitter = n.type === 'boss' ? 0 : ((id * 37) % 23) - 11;
-    return { x: 50 + n.col * 100 + jitter, y: (FLOORS - n.floor) * ROW + 44 };
+    return { x: X0 + n.col * COL + jitter, y: (n.floor - 1) * ROW + 52 };
   };
   const walked = new Set(run.path.slice(1).map((id, i) => `${run.path[i]}>${id}`));
   const here = run.path.length ? run.map[run.path[run.path.length - 1]] : null;
@@ -719,50 +730,52 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
   const nextFloor = can.length ? run.map[can[0]].floor : curFloor + 1;
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // Centre the rooms you can enter now. Floor 1 is at the bottom.
+    // Bring the rooms you can enter now to the middle.
     const box = wrap.current;
     const svg = box?.querySelector('svg');
     if (!box || !svg || !can.length) return;
     const y = Math.max(...can.map((id) => pos(id).y));
-    box.scrollTop = (y / H) * svg.getBoundingClientRect().height - box.clientHeight / 2;
+    const at = svg.getBoundingClientRect();
+    box.scrollTop += at.top - box.getBoundingClientRect().top + (y / H) * at.height - box.clientHeight / 2;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [roomy]);
+  const pipes = run.map.flatMap((n) =>
+    n.next.map((m) => {
+      const a = pos(n.id);
+      const b = pos(m);
+      const state = walked.has(`${n.id}>${m}`) ? ' done' : here?.id === n.id ? ' next' : '';
+      return { key: `${n.id}-${m}`, state, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    }),
+  );
 
   return (
-    <section className="ld-panel ld-map-panel">
-      <div className="ld-map-head">
-        <h3>Choose your path</h3>
-        <p className="ld-muted">{run.path.length ? 'Pick one of the glowing spots to go deeper.' : 'Pick a spot on the first floor to begin.'}</p>
-      </div>
+    <section className="ld-map-screen">
+      <div className="ld-pipe-top" aria-hidden="true" />
       <div className="ld-map" ref={wrap}>
         <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Sewer map">
-          {Array.from({ length: FLOORS }, (_, i) => i + 1).map((f) => {
-            const y = (FLOORS - f) * ROW + 44;
-            return (
-              <g key={`floor-${f}`} className={`ld-floor-guide${f === curFloor ? ' here' : ''}`} aria-hidden="true">
-                <line x1={26} y1={y} x2={374} y2={y} />
-                <text x={396} y={y + 4} textAnchor="end">
-                  F{String(f).padStart(2, '0')}
-                </text>
-              </g>
-            );
-          })}
-          {run.map.flatMap((n) =>
-            n.next.map((m) => {
-              const a = pos(n.id);
-              const b = pos(m);
-              const done = walked.has(`${n.id}>${m}`);
-              return <line key={`${n.id}-${m}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={done ? 'ld-edge done' : 'ld-edge'} />;
-            }),
-          )}
+          {Array.from({ length: FLOORS }, (_, i) => i + 1).map((f) => (
+            <text key={f} className={`ld-floor-no${f === curFloor ? ' here' : ''}`} x={roomy ? 26 : 16} y={(f - 1) * ROW + 58} textAnchor="middle" aria-hidden="true">
+              {f}
+            </text>
+          ))}
+          {/* Three passes, so the pipes join cleanly where they meet. */}
+          {(['edge', 'body', 'shine'] as const).map((part) => (
+            <g key={part} aria-hidden="true">
+              {pipes.map(({ key, state, ...line }) => (
+                <line key={key} {...line} className={`ld-pipe ${part}${state}`} />
+              ))}
+            </g>
+          ))}
           {run.map.map((n) => {
             const p = pos(n.id);
             const visited = run.path.includes(n.id);
             const open = can.includes(n.id);
             const isHere = here?.id === n.id;
             const far = !visited && !open && n.floor > nextFloor;
-            const r = n.type === 'boss' ? 26 : 19;
-            const label = `${NODE_NAMES[n.type]}, floor ${n.floor}${visited ? ', visited' : open ? ', open' : ''}`;
+            const boss = n.type === 'boss';
+            const r = boss ? R * 1.5 : R;
+            const label = `${NODE_NAMES[n.type]}, floor ${n.floor}${isHere ? ', you are here' : visited ? ', visited' : open ? ', open' : ''}`;
+            const face = isHere ? 'beru' : boss ? 'hollow-king' : null;
             return (
               <g
                 key={n.id}
@@ -775,15 +788,14 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
                 onKeyDown={open ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onEnter(n.id)) : undefined}
               >
                 <title>{NODE_NAMES[n.type]}</title>
-                {open && <circle r={r + 7} className="ld-halo" />}
+                {open && <circle r={r + 11} className="ld-halo" />}
                 <circle r={r} className="ld-dot" />
-                <g transform={`translate(${-r * 0.55} ${-r * 0.55}) scale(${(r * 1.1) / 24})`}>
-                  <path d={iconPath(n.type)} className="ld-glyph" />
-                </g>
-                {isHere && (
-                  <g className="ld-where" aria-hidden="true">
-                    <circle cx={r * 0.72} cy={-r * 0.72} r={12} className="ld-where-bg" />
-                    <image href={beruArt} x={r * 0.72 - 10} y={-r * 0.72 - 10} width={20} height={20} preserveAspectRatio="xMidYMid meet" />
+                <circle r={r - 4.5} className="ld-stitch" />
+                {face ? (
+                  <image href={artOf(face)} x={-r * 1.15} y={-r * 1.3} width={r * 2.3} height={r * 2.3} />
+                ) : (
+                  <g transform={`translate(${-r * 0.55} ${-r * 0.55}) scale(${(r * 1.1) / 24})`}>
+                    <path d={iconPath(n.type)} className="ld-glyph" />
                   </g>
                 )}
               </g>
@@ -791,10 +803,17 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
           })}
         </svg>
       </div>
+      <div className="ld-map-head">
+        <h2>Choose your path</h2>
+        <p>{run.path.length ? 'Tap a glowing room to go deeper.' : 'Tap a glowing room on the first floor to begin.'}</p>
+      </div>
       <div className="ld-legend">
         {Object.entries(NODE_NAMES).map(([k, v]) => (
           <span key={k} className={`t-${k}`}>
-            <Icon name={k} size={16} /> {k === 'boss' ? 'Boss' : v}
+            <i>
+              <Icon name={k} size={15} />
+            </i>
+            {k === 'boss' ? 'Boss' : v}
           </span>
         ))}
       </div>
@@ -889,7 +908,7 @@ function describeMove(m: Intent, str: number) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function StatusList({ items }: { items: { key: string; label: string; value: string | number; cls: string; icon: string }[] }) {
+function StatusList({ items }: { items: Effect[] }) {
   if (!items.length) return <p className="ld-muted">No effects right now.</p>;
   return (
     <ul className="ld-status-list">
@@ -906,23 +925,40 @@ function StatusList({ items }: { items: { key: string; label: string; value: str
   );
 }
 
-function EnemyInfo({ run }: { run: Run }) {
+type Effect = { key: string; label: string; value: string | number; cls: string; icon: string };
+
+function enemyEffects(run: Run) {
   const e = run.battle!.enemy;
-  const def = enemyById(e.id);
-  const next = e.step % def.moves.length;
-  const effects = [
+  return [
     e.blk > 0 && { key: 'block', label: 'Block', value: e.blk, cls: 'blk', icon: 'blk' },
     e.str > 0 && { key: 'strength', label: 'Strength', value: e.str, cls: 'buf', icon: 'str' },
     e.bleed > 0 && { key: 'bleed', label: 'Bleed', value: e.bleed, cls: 'hit', icon: 'bleed' },
     (e.spikes ?? 0) > 0 && { key: 'spikes', label: 'Spikes', value: e.spikes!, cls: 'buf', icon: 'spikes' },
     (e.stolen ?? 0) > 0 && { key: 'stolen', label: 'Stolen gold', value: e.stolen!, cls: 'deb', icon: 'steal' },
-  ].filter(Boolean) as Parameters<typeof StatusList>[0]['items'];
+  ].filter(Boolean) as Effect[];
+}
+
+function playerEffects(run: Run) {
+  const b = run.battle!;
+  return [
+    b.blk > 0 && { key: 'block', label: 'Block', value: b.blk, cls: 'blk', icon: 'blk' },
+    b.weak > 0 && { key: 'weak', label: 'Weak', value: b.weak, cls: 'deb', icon: 'weak' },
+    (b.frail ?? 0) > 0 && { key: 'frail', label: 'Frail', value: b.frail!, cls: 'deb', icon: 'frail' },
+    b.dim > 0 && { key: 'dim', label: 'Dim', value: '', cls: 'deb', icon: 'dim' },
+  ].filter(Boolean) as Effect[];
+}
+
+function EnemyInfo({ run }: { run: Run }) {
+  const e = run.battle!.enemy;
+  const def = enemyById(e.id);
+  const next = e.step % def.moves.length;
+  const effects = enemyEffects(run);
   return (
     <>
       <p className="ld-muted">{def.text.replace(/^(Elite|Boss)\. /, '')}</p>
-      <h4 className="ld-info-h">Effects</h4>
+      <h3 className="ld-info-h">Effects</h3>
       <StatusList items={effects} />
-      <h4 className="ld-info-h">Moves, in order</h4>
+      <h3 className="ld-info-h">Moves, in order</h3>
       <ol className="ld-moves">
         {def.moves.map((m, i) => (
           <li key={i} className={i === next ? 'next' : ''}>
@@ -942,18 +978,13 @@ function EnemyInfo({ run }: { run: Run }) {
 
 function PlayerInfo({ run }: { run: Run }) {
   const b = run.battle!;
-  const effects = [
-    b.blk > 0 && { key: 'block', label: 'Block', value: b.blk, cls: 'blk', icon: 'blk' },
-    b.weak > 0 && { key: 'weak', label: 'Weak', value: b.weak, cls: 'deb', icon: 'weak' },
-    (b.frail ?? 0) > 0 && { key: 'frail', label: 'Frail', value: b.frail!, cls: 'deb', icon: 'frail' },
-    b.dim > 0 && { key: 'dim', label: 'Dim', value: '', cls: 'deb', icon: 'dim' },
-  ].filter(Boolean) as Parameters<typeof StatusList>[0]['items'];
+  const effects = playerEffects(run);
   return (
     <>
       <p className="ld-muted">
         {run.hp} of {run.max} HP. You hold {handSize(run)} cards and get {b.plays} plays and {b.discs} discards left this turn.
       </p>
-      <h4 className="ld-info-h">Effects</h4>
+      <h3 className="ld-info-h">Effects</h3>
       <StatusList items={effects} />
     </>
   );
@@ -1000,11 +1031,13 @@ function BattleView(props: {
   bySuit: boolean;
   setBySuit: (b: boolean) => void;
   dying: boolean;
+  showSide: boolean;
+  setShowSide: (b: boolean) => void;
   onPlay: () => void;
   onDiscard: () => void;
   onEnd: () => void;
 }) {
-  const { run, sel, setSel, floats, bySuit, setBySuit, dying, onPlay, onDiscard, onEnd } = props;
+  const { run, sel, setSel, floats, bySuit, setBySuit, dying, showSide, setShowSide, onPlay, onDiscard, onEnd } = props;
   const b = run.battle!;
   const e = b.enemy;
   const def = enemyById(e.id);
@@ -1019,12 +1052,14 @@ function BattleView(props: {
   const [lunge, setLunge] = useState<'p' | 'e' | null>(null);
   const [played, setPlayed] = useState<{ card: Card; key: number }[]>([]);
   const playedKey = useRef(0);
-  const wide = useMedia('(min-width: 1000px)');
+  const wide = useMedia('(min-width: 1000px) and (orientation: landscape)');
   const [tab, setTab] = useState<Tab>('score');
   const [sheet, setSheet] = useState(false);
   const openInfo = (t: Tab) => {
+    // Beside the fight, the same button closes the details again.
+    if (wide) setShowSide(!(showSide && tab === t));
+    else setSheet(true);
     setTab(t);
-    if (!wide) setSheet(true);
   };
   useEffect(() => {
     let hit: 'p' | 'e' | null = null;
@@ -1066,182 +1101,151 @@ function BattleView(props: {
       if (ev.key === 'Enter' && sel.length && b.plays && !t.closest('button')) playNow();
       else if (ev.key.toLowerCase() === 'd' && sel.length && b.discs) onDiscard();
       else if (ev.key.toLowerCase() === 'e' && !busy) onEnd();
+      else if (ev.key === 'Escape' && wide && showSide) setShowSide(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const size = handSize(run);
-  const empty = Math.max(0, size - hand.length);
-  const dimSlots = Math.min(empty, b.dimmed ?? 0);
+  // The hand as a fan: one row in landscape (--k counts from its middle), two overlapping
+  // rows in portrait (--row, and --kr from that row's middle), so every card stays easy to tap.
+  const dimSlots = Math.min(Math.max(0, handSize(run) - hand.length), b.dimmed ?? 0);
+  const held = hand.length + dimSlots;
+  const half = Math.ceil(held / 2);
+  const place = (i: number) => {
+    const row = i < half ? 0 : 1;
+    const inRow = row ? held - half : half;
+    return { '--i': i, '--k': i - (held - 1) / 2, '--row': row, '--kr': i - row * half - (inRow - 1) / 2 } as CSSProperties;
+  };
+  const side = wide && showSide;
 
   return (
-    <div className="ld-fight">
-      <div className="ld-fight-main">
-        <section className="ld-stage">
-          <div className="ld-chips">
-          {score ? (
-            <button type="button" className="ld-intent ld-mine" onClick={() => openInfo('score')} aria-label={`${describeScore(score)} Show how the score adds up.`} title={describeScore(score)}>
-              <ScoreIntent s={score} />
-            </button>
-          ) : (
-            <span />
-          )}
-          <button type="button" className="ld-intent" onClick={() => openInfo('enemy')} title={describeIntent(intent, e.str)} aria-label={`${describeIntent(intent, e.str)} Show all its moves.`}>
-            <IntentView m={intent} str={e.str} />
-          </button>
-          </div>
-          <div className={`ld-ent ld-player${shake === 'p' ? ' shake' : ''}${lunge === 'p' ? ' ld-lunge' : ''}${b.blk > 0 ? ' has-block' : ''}`}>
-            <button type="button" className="ld-ent-btn" onClick={() => openInfo('you')} aria-label="Beru the sun bear: show your effects">
-              <span className="ld-sprite">
-                <PlayerSprite />
-              </span>
-              <span className="ld-name">Beru</span>
-            </button>
-            <Bar hp={run.hp} max={run.max} />
-            <button type="button" className="ld-ent-stats mono" onClick={() => openInfo('you')} aria-label="Show your effects">
-              <span>
-                {run.hp}/{run.max}
-              </span>
-              {b.blk > 0 && (
-                <span className="blk">
-                  <Icon name="blk" size={13} />
-                  {b.blk}
-                </span>
-              )}
-              {b.weak > 0 && (
-                <span className="deb" title="Weak: your score is ×0.75">
-                  <Icon name="weak" size={13} />
-                  {b.weak}
-                </span>
-              )}
-              {(b.frail ?? 0) > 0 && (
-                <span className="deb" title="Frail: Shields give 25% less block">
-                  <Icon name="frail" size={13} />
-                  {b.frail}
-                </span>
-              )}
-              {b.dim > 0 && (
-                <span className="deb" title="Dim: draw 1 fewer card next turn">
-                  <Icon name="dim" size={13} />
-                </span>
-              )}
-            </button>
-            <Floats list={floats} target="player" />
-          </div>
-          <div className={`ld-ent ld-enemy ld-${def.tier}${shake === 'e' ? ' shake' : ''}${lunge === 'e' ? ' ld-lunge' : ''}${e.blk > 0 ? ' has-block' : ''}${dying ? ' ld-dying' : ''}`}>
-            <button type="button" className="ld-ent-btn" onClick={() => openInfo('enemy')} aria-label={`${def.name}: show its moves and effects`}>
-              <span className="ld-sprite">
-                <EnemySprite id={e.id} name={def.name} />
-              </span>
-              <span className="ld-name">{def.name}</span>
-            </button>
-            <Bar hp={e.hp} max={e.max} />
-            <button type="button" className="ld-ent-stats mono" onClick={() => openInfo('enemy')} aria-label="Show the enemy's effects">
-              <span>
-                {e.hp}/{e.max}
-              </span>
-              {e.blk > 0 && (
-                <span className="blk">
-                  <Icon name="blk" size={13} />
-                  {e.blk}
-                </span>
-              )}
-              {e.str > 0 && (
-                <span className="buf" title="Strength: adds to each hit">
-                  <Icon name="str" size={13} />
-                  {e.str}
-                </span>
-              )}
-              {e.bleed > 0 && (
-                <span className="hit" title="Bleed: takes this much damage at the start of its turn">
-                  <Icon name="bleed" size={13} />
-                  {e.bleed}
-                </span>
-              )}
-              {(e.spikes ?? 0) > 0 && (
-                <span className="buf" title="Spikes: you take this much each time you play a hand">
-                  <Icon name="spikes" size={13} />
-                  {e.spikes}
-                </span>
-              )}
-              {(e.stolen ?? 0) > 0 && (
-                <span className="deb" title="Stolen gold: beat it to get it back">
-                  <Icon name="steal" size={13} />
-                  {e.stolen}
-                </span>
-              )}
-            </button>
-            <Floats list={floats} target="enemy" />
-          </div>
-        </section>
+    <div className={`ld-fight${side ? ' ld-with-side' : ''}`}>
+      <div className="ld-sewer" aria-hidden="true" />
 
-        <section className="ld-score" aria-live="polite">
-          <div className="ld-score-text">
-            <div className="ld-hand-name">{score ? score.name : 'Pick cards'}</div>
-          </div>
-          <div className="ld-calc mono">
-            <span className="ld-chip">{score?.base ?? 0}</span>×<span className={`ld-chip ld-mult${score && fmtMult(score).length > 3 ? " ld-long" : ""}`}>{score ? fmtMult(score) : 0}</span>
-          </div>
-          <span className="ld-total" key={score?.total ?? 0}>
-            {score?.total ?? 0}
-          </span>
-          <button type="button" className="ld-icon-btn ld-info-btn" onClick={() => openInfo('score')} aria-label="How the score adds up, hands and suits">
-            <Icon name="info" size={19} />
-          </button>
-        </section>
+      <section className="ld-board" aria-live="polite">
+        <div className="ld-hand-name" style={{ '--len': (score?.name ?? 'Pick cards').length } as CSSProperties}>
+          {score ? score.name : 'Pick cards'}
+        </div>
+        {score && (
+          <>
+            <div className="ld-total" key={score.total} style={{ '--len': Math.max(2, String(score.total).length) } as CSSProperties}>
+              {score.total}
+            </div>
+            <div className="ld-calc">
+              {score.base} × {fmtMult(score)}
+            </div>
+          </>
+        )}
+        <button
+          type="button"
+          className="ld-board-more"
+          onClick={() => openInfo('score')}
+          aria-label={score ? `${describeScore(score)} Show how the score adds up.` : 'Poker hands, suits and how scoring works'}
+          title={score ? describeScore(score) : undefined}
+        >
+          {score ? <ScoreIntent s={score} /> : 'Poker hands'}
+          <Icon name="info" size={16} />
+        </button>
+      </section>
 
-        <div className="ld-hand" style={{ ['--n' as string]: Math.max(size, hand.length), ['--half' as string]: Math.ceil(Math.max(size, hand.length) / 2) }}>
+      <div className={`ld-ent ld-player${shake === 'p' ? ' shake' : ''}${lunge === 'p' ? ' ld-lunge' : ''}${b.blk > 0 ? ' has-block' : ''}`} style={fighterBox('beru')}>
+        <button type="button" className="ld-ent-btn" onClick={() => openInfo('you')} aria-label="Beru the sun bear: show your effects">
+          <Fighter id="beru" label="Beru the sun bear" />
+        </button>
+        <Plate name="Beru" hp={run.hp} max={run.max} effects={playerEffects(run)} onOpen={() => openInfo('you')} />
+        <Floats list={floats} target="player" />
+      </div>
+
+      <div
+        className={`ld-ent ld-enemy ld-${def.tier}${shake === 'e' ? ' shake' : ''}${lunge === 'e' ? ' ld-lunge' : ''}${e.blk > 0 ? ' has-block' : ''}${dying ? ' ld-dying' : ''}`}
+        style={fighterBox(e.id)}
+      >
+        <button type="button" className="ld-ent-btn" onClick={() => openInfo('enemy')} aria-label={`${def.name}: show its moves and effects`}>
+          <Fighter id={e.id} label={def.name} />
+        </button>
+        <button type="button" className="ld-intent" onClick={() => openInfo('enemy')} title={describeIntent(intent, e.str)} aria-label={`${describeIntent(intent, e.str)} Show all its moves.`}>
+          <IntentView m={intent} str={e.str} />
+        </button>
+        <Plate name={def.name} hp={e.hp} max={e.max} effects={enemyEffects(run)} onOpen={() => openInfo('enemy')} />
+        <Floats list={floats} target="enemy" />
+      </div>
+
+      <div className="ld-dock">
+        <div className="ld-hand">
           {hand.map((c, i) => (
-            <CardView key={c.id} card={c} selected={sel.includes(c.id)} scoring={scoring.has(c.id)} index={i} onClick={() => toggle(c.id)} />
+            <CardView key={c.id} card={c} selected={sel.includes(c.id)} scoring={scoring.has(c.id)} style={place(i)} onClick={() => toggle(c.id)} />
           ))}
-          {Array.from({ length: empty }, (_, i) =>
-            i < dimSlots ? (
-              <span key={`e${i}`} className="ld-slot dim" title="Dimmed: one fewer card this turn" role="img" aria-label="Dimmed: one fewer card this turn">
-                <Icon name="dim" size={16} />
-                <span>dim</span>
-              </span>
-            ) : (
-              <span key={`e${i}`} className="ld-slot" aria-hidden="true" />
-            ),
-          )}
+          {Array.from({ length: dimSlots }, (_, i) => (
+            <span key={`e${i}`} className="ld-slot" style={place(hand.length + i)} title="Dimmed: one fewer card this turn" role="img" aria-label="Dimmed: one fewer card this turn">
+              <Icon name="dim" size={18} />
+              <span>Dim</span>
+            </span>
+          ))}
         </div>
 
         <div className="ld-actions">
-          <button type="button" className="ld-btn ld-sq" onClick={() => setBySuit(!bySuit)} aria-label={`Sort by ${bySuit ? 'rank' : 'suit'}`} title={`Sort by ${bySuit ? 'rank' : 'suit'}`}>
-            <Icon name="sort" size={19} />
+          <button type="button" className="ld-act ld-act-sort" onClick={() => setBySuit(!bySuit)} aria-label={`Sort by ${bySuit ? 'rank' : 'suit'}`} title={`Sort by ${bySuit ? 'rank' : 'suit'}`}>
+            <Icon name="sort" size={22} />
           </button>
-          <button type="button" className="ld-btn" disabled={busy} onClick={onEnd}>
-            End turn<small className="ld-hide-sm">enemy acts</small>
+          <button type="button" className="ld-act ld-act-end" disabled={busy} onClick={onEnd} aria-label="Skip: end your turn" title="End your turn. The enemy acts.">
+            Skip
           </button>
-          <button type="button" className="ld-btn ld-pri" data-sfx="off" disabled={!score || !b.plays || dying} onClick={playNow}>
+          <button type="button" className="ld-act ld-act-play" data-sfx="off" disabled={!score || !b.plays || dying} onClick={playNow}>
             Play hand<small>{b.plays} left</small>
           </button>
-          <button type="button" className="ld-btn" data-sfx="off" disabled={!sel.length || !b.discs || busy} onClick={onDiscard}>
+          <button type="button" className="ld-act ld-act-discard" data-sfx="off" disabled={!sel.length || !b.discs || busy} onClick={onDiscard}>
             Discard<small>{b.discs} left</small>
           </button>
         </div>
       </div>
 
-      {wide ? (
+      {side && (
         <aside className="ld-side" aria-label="Details">
+          <button type="button" className="ld-icon-btn ld-side-x" onClick={() => setShowSide(false)} aria-label="Close details">
+            <Icon name="close" size={18} />
+          </button>
           <InfoTabs run={run} score={score} tab={tab} setTab={setTab} />
         </aside>
-      ) : (
-        sheet && (
-          <Sheet title="Details" onClose={() => setSheet(false)}>
-            <InfoTabs run={run} score={score} tab={tab} setTab={setTab} />
-          </Sheet>
-        )
+      )}
+      {!wide && sheet && (
+        <Sheet title="Details" onClose={() => setSheet(false)}>
+          <InfoTabs run={run} score={score} tab={tab} setTab={setTab} />
+        </Sheet>
       )}
       {played.length > 0 && (
-        <div className="ld-played" style={{ ['--n' as string]: played.length }} aria-hidden="true">
+        <div className="ld-played" aria-hidden="true">
           {played.map((p, i) => (
-            <span key={p.key} className="ld-ghost" style={{ ['--i' as string]: i, ['--off' as string]: i - (played.length - 1) / 2 }}>
-              <CardView card={p.card} small />
+            <span key={p.key} className="ld-ghost" style={{ '--i': i, '--off': i - (played.length - 1) / 2 } as CSSProperties}>
+              <CardView card={p.card} />
             </span>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Name, health and effects on the ground under a fighter. */
+function Plate({ name, hp, max, effects, onOpen }: { name: string; hp: number; max: number; effects: Effect[]; onOpen: () => void }) {
+  return (
+    <div className="ld-plate">
+      <div className="ld-plate-row" style={{ '--len': name.length, '--hp-len': `${hp}/${max}`.length } as CSSProperties}>
+        <span className="ld-name">{name}</span>
+        <span>
+          {hp}/{max}
+        </span>
+      </div>
+      <Bar hp={hp} max={max} />
+      {effects.length > 0 && (
+        <button type="button" className="ld-fx" onClick={onOpen} aria-label={`${name}: ${effects.map((x) => `${x.label} ${x.value}`.trim()).join(', ')}. Show what they do.`}>
+          {effects.map((x) => (
+            <span key={x.key} className={x.cls} title={`${x.label}: ${STATUS_TEXT[x.key]}`}>
+              <Icon name={x.icon} size={14} />
+              {x.value}
+            </span>
+          ))}
+        </button>
       )}
     </div>
   );
@@ -1310,7 +1314,7 @@ function InfoTabs({ run, score, tab, setTab }: { run: Run; score: Score | null; 
               <span className="ld-info-avatar">
                 <EnemySprite id={def.id} name={def.name} />
               </span>
-              <h4 className="ld-info-title">{def.name}</h4>
+              <h3 className="ld-info-title">{def.name}</h3>
             </div>
             <EnemyInfo run={run} />
           </>
@@ -1321,7 +1325,7 @@ function InfoTabs({ run, score, tab, setTab }: { run: Run; score: Score | null; 
               <span className="ld-info-avatar">
                 <PlayerSprite />
               </span>
-              <h4 className="ld-info-title">Beru</h4>
+              <h3 className="ld-info-title">Beru</h3>
             </div>
             <PlayerInfo run={run} />
           </>
@@ -1466,7 +1470,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="ld-sheet-body">
         <div className="ld-grab" aria-hidden="true" />
         <div className="ld-modal-head">
-          <h3>{title}</h3>
+          <h2>{title}</h2>
           <button type="button" className="ld-icon-btn ld-x" onClick={onClose} aria-label="Close">
             <Icon name="close" size={18} />
           </button>
@@ -1550,29 +1554,30 @@ function Breakdown({ s }: { s: Score }) {
 
 /* ---------- cards ---------- */
 
-function CardView({ card, selected, scoring, onClick, small, faded, index }: { card: Card; selected?: boolean; scoring?: boolean; onClick?: () => void; small?: boolean; faded?: boolean; index?: number }) {
-  const label = `${card.r} of ${suitName(card.s)}${card.bonus ? `, +${card.bonus}` : ''}${card.mod ? `, ${MODS[card.mod].name}: ${MODS[card.mod].text}` : ''}`;
-  const style = index != null ? ({ ['--i' as string]: index } as CSSProperties) : undefined;
+/** A card: a sheet of felt in the suit's colour with its emblem stitched on. */
+function CardView({ card, selected, scoring, small, faded, style, onClick }: { card: Card; selected?: boolean; scoring?: boolean; small?: boolean; faded?: boolean; style?: CSSProperties; onClick?: () => void }) {
+  const label = `${card.r} of ${suitName(card.s)}${card.bonus ? `, +${card.bonus}` : ''}${card.mod ? `, ${MODS[card.mod].name}: ${MODS[card.mod].text}` : ''}${faded ? ' (drawn)' : ''}`;
+  const cls = `ld-fc s-${card.s}${scoring ? ' scoring' : ''}${small ? ' small' : ''}${faded ? ' faded' : ''}${card.mod ? ` m-${card.mod}` : ''}`;
   const inner = (
     <>
-      <span className="ld-cr mono" aria-hidden="true">
+      <span className="ld-fc-rank">
         {card.r}
-        <Icon name={card.s} size={small ? 8 : 10} />
+        <Icon name={card.s} size={18} />
       </span>
-      {card.mod && <span className={`ld-mod m-${card.mod}`}>{MODS[card.mod].name}</span>}
-      <span className="ld-rank">{card.r}</span>
-      <Icon name={card.s} size={small ? 20 : 26} />
-      <span className="ld-sn mono">{suitName(card.s)}</span>
-      {card.bonus > 0 && <span className="ld-bonus mono">+{card.bonus}</span>}
+      {(card.mod || card.bonus > 0) && (
+        <span className="ld-fc-marks">
+          {card.mod && <span className="ld-fc-mod">{MODS[card.mod].name}</span>}
+          {card.bonus > 0 && <span className="ld-fc-bonus">+{card.bonus}</span>}
+        </span>
+      )}
     </>
   );
-  const cls = `ld-card s-${card.s}${scoring ? ' scoring' : ''}${small ? ' small' : ''}${faded ? ' faded' : ''}${card.mod ? ` has-mod m-${card.mod}` : ''}`;
   return onClick ? (
     <button type="button" className={cls} style={style} aria-pressed={selected} aria-label={label} title={label} onClick={onClick}>
       {inner}
     </button>
   ) : (
-    <div className={cls} style={style} title={faded ? `${label} (drawn)` : label} aria-label={faded ? `${label}, drawn` : label} role="img">
+    <div className={cls} style={style} role="img" aria-label={label} title={label}>
       {inner}
     </div>
   );
@@ -1801,7 +1806,7 @@ function Gallery({ run, stats, onClose }: { run: Run | null; stats: Stats; onClo
         <>
       <div className="ld-tabs ld-gal-tabs" role="tablist">
         {GAL_TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" className="ld-tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+          <button key={id} type="button" role="tab" className="ld-tab" aria-selected={tab === id} onClick={(e) => (setTab(id), e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' }))}>
             {label}
           </button>
         ))}
@@ -1843,6 +1848,24 @@ function Gallery({ run, stats, onClose }: { run: Run | null; stats: Stats; onClo
 
 type Act = (fn: (r: Run) => Fx[] | void) => void;
 
+/** A honey coin, for prices and winnings. */
+const Coin = () => (UI['hud-coin'] ? <img className="ld-coin" src={UI['hud-coin']} alt="gold" width={22} height={22} draggable={false} /> : <Icon name="gold" size={16} title="gold" />);
+
+/** What the marks on these cards do, one line each. */
+function ModNotes({ cards }: { cards: Card[] }) {
+  const mods = [...new Set(cards.filter((c) => c.mod).map((c) => c.mod!))];
+  if (!mods.length) return null;
+  return (
+    <ul className="ld-modlist">
+      {mods.map((m) => (
+        <li key={m}>
+          <b>{MODS[m].name}:</b> {MODS[m].text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function RelicCard({ id, locked, children }: { id: string; locked?: boolean; children?: ReactNode }) {
   const r = relicById(id);
   return (
@@ -1876,8 +1899,8 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
       title={rw.nextDepth ? 'The Rat King runs off' : 'You win!'}
       sub={
         <>
-          <span className="ld-gain gold mono">
-            <Icon name="gold" size={16} />+{rw.gold} gold
+          <span className="ld-gain gold">
+            <Coin />+{rw.gold}
           </span>
           {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
         </>
@@ -1885,7 +1908,7 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
     >
       {rw.relic && (
         <>
-          <h4>Relic</h4>
+          <h3>Relic</h3>
           <RelicCard id={rw.relic}>
             <button type="button" className="ld-btn ld-pri" disabled={rw.relicTaken} onClick={() => act((r) => { takeRelic(r, rw.relic!); r.reward!.relicTaken = true; })}>
               {rw.relicTaken ? 'Taken' : 'Take'}
@@ -1893,15 +1916,15 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
           </RelicCard>
         </>
       )}
-      <h4>{rw.cardTaken ? 'Card added to your deck' : 'Pick a card to add to your deck'}</h4>
+      <h3>{rw.cardTaken ? 'Card added to your deck' : 'Pick a card to add to your deck'}</h3>
       <div className="ld-picks">
         {rw.cards.map((c, i) => (
           <div key={c.id} className="ld-pick">
             <CardView card={c} selected={picked === i} onClick={rw.cardTaken ? undefined : () => setPicked(picked === i ? null : i)} />
-            {c.mod && <p className="ld-note">{MODS[c.mod].text}</p>}
           </div>
         ))}
       </div>
+      <ModNotes cards={rw.cards} />
       <div className="ld-row">
         {rw.cardTaken ? (
           <button type="button" className="ld-btn ld-pri" onClick={() => act(backToMap)}>
@@ -1932,47 +1955,54 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
   );
 }
 
+const Price = ({ n, label }: { n: number; label: string }) => (
+  <>
+    {label} <Coin />
+    {n}
+  </>
+);
+
 function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => void }) {
   const s = run.shop!;
   return (
-    <RoomFrame art="shop" title="Raccoon Peddler" sprite={<PeddlerSprite />} sub={<>“Shiny things, fresh from the drains. Everything’s for sale.”</>}>
-      <h4>Cards</h4>
+    <RoomFrame art="shop" title="Raccoon Peddler" guest="raccoon" beru={false} sub={<>“Shiny things, fresh from the drains. Everything’s for sale.”</>}>
+      <h3>Cards</h3>
       <div className="ld-picks">
         {s.items.map((it, i) =>
           it.card ? (
             <div key={i} className={`ld-pick${it.sold ? ' sold' : ''}`}>
               <CardView card={it.card} />
-              {it.card.mod && <p className="ld-note">{MODS[it.card.mod].text}</p>}
               <button type="button" className="ld-btn ld-small" disabled={it.sold || run.gold < it.price} onClick={() => act((r) => buy(r, i))}>
-                {it.sold ? 'Sold' : `Buy · ${it.price}`}
+                {it.sold ? 'Sold' : <Price n={it.price} label="Buy" />}
               </button>
             </div>
           ) : null,
         )}
       </div>
-      <h4>Relics</h4>
+      <ModNotes cards={s.items.flatMap((it) => (it.card && !it.sold ? [it.card] : []))} />
+      <h3>Relics</h3>
       <div className="ld-relic-list">
         {s.items.map((it, i) =>
           it.relic ? (
             <RelicCard key={i} id={it.relic}>
               <button type="button" className="ld-btn ld-small" disabled={it.sold || run.gold < it.price} onClick={() => act((r) => buy(r, i))}>
-                {it.sold ? 'Sold' : `Buy · ${it.price}`}
+                {it.sold ? 'Sold' : <Price n={it.price} label="Buy" />}
               </button>
             </RelicCard>
           ) : null,
         )}
       </div>
-      <h4>Services</h4>
+      <h3>Services</h3>
       <div className="ld-row">
         <button type="button" className="ld-btn" disabled={s.removeUsed || run.gold < s.removePrice} onClick={onRemove}>
-          {s.removeUsed ? 'Card removed' : `Remove a card · ${s.removePrice}`}
+          {s.removeUsed ? 'Card removed' : <Price n={s.removePrice} label="Remove a card" />}
         </button>
         <button type="button" className="ld-btn" disabled={s.healUsed || run.gold < s.healPrice || run.hp >= run.max} onClick={() => act(shopHeal)}>
-          {s.healUsed ? 'Healed' : `Heal 20 HP · ${s.healPrice}`}
+          {s.healUsed ? 'Healed' : <Price n={s.healPrice} label="Heal 20 HP" />}
         </button>
         {s.hpUpPrice != null && (
           <button type="button" className="ld-btn" disabled={s.hpUpUsed || run.gold < s.hpUpPrice} onClick={() => act(shopHpUp)}>
-            {s.hpUpUsed ? `Max HP +${HP_UP} bought` : `Max HP +${HP_UP} · ${s.hpUpPrice}`}
+            {s.hpUpUsed ? `Max HP +${HP_UP} bought` : <Price n={s.hpUpPrice} label={`Max HP +${HP_UP}`} />}
           </button>
         )}
       </div>
@@ -1987,18 +2017,17 @@ function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => 
 
 /** What a room gave or cost: HP and gold chips, cards (with what their enhancement does) and a relic. */
 function Outcome({ gains, cards, relic }: { gains?: Gain[]; cards?: Card[]; relic?: string }) {
-  const mods = [...new Set((cards ?? []).filter((c) => c.mod).map((c) => c.mod!))];
   if (!gains?.length && !cards?.length && !relic) return null;
   return (
     <div className="ld-outcome">
       {gains && gains.length > 0 && (
-        <div className="ld-gains mono">
+        <div className="ld-gains">
           {gains.map((g, i) => (
             <span key={i} className={g.kind === 'gold' ? 'ld-gain gold' : g.v > 0 ? 'ld-gain heal' : 'ld-gain hit'}>
-              <Icon name={g.kind === 'gold' ? 'gold' : 'heart'} size={16} />
+              {g.kind === 'gold' ? <Coin /> : <Icon name="heart" size={16} />}
               {g.v > 0 ? '+' : '−'}
               {Math.abs(g.v)}
-              {g.kind === 'gold' ? ' gold' : g.kind === 'max' ? ' max HP' : ' HP'}
+              {g.kind === 'gold' ? '' : g.kind === 'max' ? ' max HP' : ' HP'}
             </span>
           ))}
         </div>
@@ -2010,15 +2039,7 @@ function Outcome({ gains, cards, relic }: { gains?: Gain[]; cards?: Card[]; reli
           ))}
         </div>
       )}
-      {mods.length > 0 && (
-        <ul className="ld-modlist">
-          {mods.map((m) => (
-            <li key={m}>
-              <b>{MODS[m].name}:</b> {MODS[m].text}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ModNotes cards={cards ?? []} />
       {relic && <RelicCard id={relic} />}
     </div>
   );
@@ -2115,7 +2136,7 @@ function RunSetup({ mode, stats, replaces, onStart, onClose }: { mode: Mode; sta
   const [pack, setPack] = useState(() => (stats.last && backpackOpen(stats, stats.last.pack) ? stats.last.pack : 'classic'));
   return (
     <Modal title={mode === 'endless' ? 'New endless run' : 'New run'} onClose={onClose}>
-      <h4 className="ld-setup-h">Backpack</h4>
+      <h3 className="ld-setup-h">Backpack</h3>
       <div className="ld-packs" role="radiogroup" aria-label="Backpack">
         {BACKPACKS.map((b) => {
           const open = backpackOpen(stats, b.id);
@@ -2130,7 +2151,7 @@ function RunSetup({ mode, stats, replaces, onStart, onClose }: { mode: Mode; sta
           );
         })}
       </div>
-      <h4 className="ld-setup-h">Spice</h4>
+      <h3 className="ld-setup-h">Spice</h3>
       {top > 0 ? (
         <>
           <div className="ld-spice-pick">
@@ -2189,6 +2210,28 @@ function GoalsPanel({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   const top = spiceUnlocked(stats);
   return (
     <Modal title={`Goals · ${done.size} of ${GOALS.length}`} onClose={onClose}>
+      {stats.runs > 0 && (
+        <dl className="ld-summary">
+          <div>
+            <dt>{stats.runs === 1 ? 'run' : 'runs'}</dt>
+            <dd>{stats.runs}</dd>
+          </div>
+          <div>
+            <dt>{stats.wins === 1 ? 'win' : 'wins'}</dt>
+            <dd>{stats.wins}</dd>
+          </div>
+          <div>
+            <dt>best floor</dt>
+            <dd>{stats.bestFloor}</dd>
+          </div>
+          {stats.bestEndless ? (
+            <div title={`Endless best: ${endlessLabel(stats.bestEndless)}`}>
+              <dt>endless</dt>
+              <dd>{stats.bestEndless}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )}
       <p className="ld-muted">Goals carry over between runs. Each one adds something new to later runs.</p>
       <ul className="ld-goals">
         {GOALS.map((g) => {
@@ -2211,7 +2254,7 @@ function GoalsPanel({ stats, onClose }: { stats: Stats; onClose: () => void }) {
           );
         })}
       </ul>
-      <h4 className="ld-setup-h">Spice ladder</h4>
+      <h3 className="ld-setup-h">Spice ladder</h3>
       <p className="ld-muted">
         {top === 0
           ? 'Beat the Rat King to unlock spice 1. Each win on your hottest level unlocks the next, up to spice 10.'
@@ -2230,7 +2273,7 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
   return (
     <RoomFrame
       art={won ? 'won' : 'over'}
-      cls="ld-end"
+      beru={won}
       title={won ? 'The Rat King runs off' : 'Time for a long nap'}
       sub={
         won
@@ -2240,7 +2283,7 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
             : `The run ends on floor ${floorOf(run)}. The next run starts from the top with a fresh deck.`
       }
     >
-      <dl className="ld-summary mono">
+      <dl className="ld-summary">
         <div>
           <dt>{isEndless(run) ? 'floors down' : 'floor'}</dt>
           <dd>{isEndless(run) ? totalFloor(run) : floorOf(run)}</dd>
@@ -2261,7 +2304,7 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
       {spice > 0 && <p className="ld-note">Played on spice {spice}.</p>}
       {(done.length > 0 || nextSpice > 0) && (
         <div className="ld-unlocks">
-          <h4>New this run</h4>
+          <h3>New this run</h3>
           <ul>
             {nextSpice > 0 && (
               <li>
@@ -2378,17 +2421,6 @@ function useTheme(): [ThemePref, 'light' | 'dark', (t: ThemePref) => void] {
   return [pref, now, (t) => w.__setTheme?.(t)];
 }
 
-/** One tap swaps light and dark (and remembers it); the Settings panel can go back to following the system. */
-function ThemeButton() {
-  const [, now, set] = useTheme();
-  const next = now === 'light' ? 'dark' : 'light';
-  return (
-    <button type="button" className="ld-icon-btn" onClick={() => set(next)} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}>
-      <Icon name={now === 'light' ? 'sun' : 'moon'} size={18} />
-    </button>
-  );
-}
-
 function ThemePanel() {
   const [pref, , set] = useTheme();
   const opts: [ThemePref, string][] = [
@@ -2399,7 +2431,7 @@ function ThemePanel() {
   return (
     <div className="ld-sound-row ld-theme-row">
       <span>
-        <b>Theme</b>
+        <b>Menu colours</b>
       </span>
       <div className="ld-seg" role="radiogroup" aria-label="Theme">
         {opts.map(([id, label]) => (
@@ -2442,7 +2474,7 @@ function Modal({ title, onClose, top, children }: { title: string; onClose: () =
     <dialog ref={ref} className="ld-modal" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-label={title}>
       <div className="ld-modal-top">
         <div className="ld-modal-head">
-          <h3>{title}</h3>
+          <h2>{title}</h2>
           <button type="button" className="ld-icon-btn ld-x" onClick={onClose} aria-label="Close">
             <Icon name="close" size={18} />
           </button>

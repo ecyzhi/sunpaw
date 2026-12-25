@@ -1,11 +1,13 @@
-// Felt art made in ComfyUI: the counters' icons in ./art/ui/ and one picture per
-// room in ./art/rooms/ (its subject in the middle, a copper pipe across the top).
-// Looked up by file name; a missing icon falls back to the drawn one.
+// Felt art made in ComfyUI: the counters' icons in ./art/ui/, one picture per room
+// in ./art/rooms/ (its subject in the middle, a copper pipe across the top) and one
+// per relic in ./art/relics/ (named after the relic's id, on dark teal felt).
+// Looked up by file name; without a picture the drawn icon is used.
 
 const load = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop()!.replace('.webp', ''), url])) as Record<string, string | undefined>;
 
 export const UI = load(import.meta.glob<string>('./art/ui/*.webp', { eager: true, query: '?url', import: 'default' }));
 export const ROOMS = load(import.meta.glob<string>('./art/rooms/*.webp', { eager: true, query: '?url', import: 'default' }));
+export const RELIC_ART = load(import.meta.glob<string>('./art/relics/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }));
 
 export type RoomArt = 'camp' | 'treasure' | 'event' | 'shop' | 'reward' | 'over' | 'won';

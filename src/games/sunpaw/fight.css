@@ -68,10 +68,11 @@
     --hand-h: calc(var(--ch) * 0.96);
     --act-h: clamp(44px, 7dvh, 58px);
     --foot: calc(100dvh - var(--pb) - var(--hand-h) - 42px);
-    /* how far the fan reaches from the middle; the health bars stay mostly clear of it */
-    --fan: calc((var(--n) - 1) / 2 * var(--step) + var(--cw) / 2 - 50px);
+    /* how far the fan reaches from the middle, tilted end card and all. The health bars stay
+       outside it, so a picked card can never lift over them. */
+    --fan: calc((var(--n) - 1) / 2 * var(--step) + var(--cw) * 0.57 + 14px);
     --fs: min(calc(var(--foot) * 0.68), 34dvw, 460px);
-    --fx: min(calc(var(--sw) * 0.28), calc(50dvw - var(--shift) - var(--fs) * 0.31 - 14px));
+    --fx: min(calc(var(--sw) * 0.3), calc(50dvw - var(--shift) - var(--fs) * 0.31 - 14px));
   }
 }
 /* Tall phones get a picture of their own; anything wider uses the wide one. */
@@ -249,7 +250,7 @@
   --size: var(--fs);
   --stand: calc(var(--foot) - var(--size) * var(--fly, 0));
   --head-y: calc(var(--stand) - var(--size) * (var(--feet) - var(--head)));
-  --plate-w: min(224px, calc(var(--mid) - var(--px) - 6px));
+  --plate-w: min(224px, calc(var(--mid) - var(--px) - max(6px, var(--fan, 0px))));
   position: absolute;
   z-index: 2;
   inset-block: 0;
@@ -810,7 +811,8 @@
   .ld.ld-lantern {
     --btn-w: 100px;
     --fx: calc(var(--mid) - var(--fs) * 0.5 - var(--px));
-    --fan: 0px;
+    /* as above, and the hand sits 24px to the left here */
+    --fan: calc((var(--n) - 1) / 2 * var(--step) + var(--cw) * 0.57 + 34px);
     --foot: calc(100dvh - var(--pb) - var(--hand-h) - 24px);
     --step: min(calc(var(--cw) * 0.74), calc((var(--dock-w) - 4 * var(--btn-w) - var(--cw)) / (var(--n) - 1)));
   }
@@ -820,8 +822,9 @@
   }
   .ld-act-sort { width: 48px; }
   .ld-act { height: var(--act-h); }
-  .ld-hand { left: -29px; }
-  .ld-ent { --plate-w: 164px; }
+  .ld-hand { left: -24px; }
+  .ld-ent { --plate-w: 160px; }
+  .ld-fx { gap: 0 5px; }
 }
 
 /* ---------- details, beside the fight on wide screens ---------- */

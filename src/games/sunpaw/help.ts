@@ -1,4 +1,4 @@
-/** How to play and the questions: shown under the game on the title screen, and in the game menu during a run. */
+/** How to play and the questions: behind the title screen's How to play button, and in the game menu during a run. */
 export const steps = [
   { title: 'Pick a path', body: 'Twelve floors down through the sewers: fights, elites, curious spots, nap spots, the peddler and honey pots, down to the Rat King.' },
   { title: 'Play poker hands', body: 'Each turn you hold 8 cards. Play up to 5 as a hand: pairs, straights, flushes and more. You get 2 plays and 2 discards a turn.' },

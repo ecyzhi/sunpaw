@@ -28,22 +28,32 @@
 
   --sh: max(calc(var(--foot) / var(--ground)), calc((100dvw + var(--side-panel)) / var(--ar)));
   --sw: calc(var(--sh) * var(--ar));
+  --score-w: calc(var(--sw) * var(--tunnel-w)); /* the room the score has */
   --top: calc(var(--foot) - var(--sh) * var(--ground));
   --pipe-y: calc(var(--top) + var(--sh) * var(--pipe));
   --tag-y: max(var(--pt), calc(var(--pipe-y) + 12px));
 }
-/* Portrait: two overlapping rows of cards, with the buttons under them. */
+/* Portrait: two overlapping rows of cards. Both show the same height of card (--strip):
+   the front row hides the rest of the back one, and the buttons hide the rest of the front one. */
 @media (orientation: portrait) {
   .ld.ld-lantern {
     --cw: min(calc((100dvw - 2 * var(--px)) / var(--half) - 6px), 12.2dvh, 132px);
     --ch: calc(var(--cw) * 1.4);
-    --strip: max(50px, calc(var(--ch) * 0.44));
+    --strip: calc(var(--ch) * 0.66);
     --lift: 14px;
-    --hand-h: calc(var(--strip) + var(--ch));
+    --hand-h: calc(var(--strip) * 2);
     --act-h: clamp(48px, 6.4dvh, 58px);
     --foot: calc(100dvh - var(--pb) - var(--act-h) - 14px - var(--hand-h) - var(--lift) - 62px);
     --fs: min(52dvw, calc(var(--foot) * 0.55), 440px);
     --fx: min(calc(var(--sw) * 0.28), calc(50dvw - var(--fs) * 0.31 - 6px));
+    /* about where the enemy's head is; its tag hangs just above, whatever the enemy's shape */
+    --heads: calc(var(--foot) - var(--fs) * 0.825 * var(--tier, 1));
+  }
+  .ld.ld-lantern:has(.ld-elite) {
+    --tier: 1.08;
+  }
+  .ld.ld-lantern:has(.ld-boss) {
+    --tier: 1.18;
   }
 }
 /* Landscape: one fan of cards, with the buttons on both sides of it. */
@@ -153,15 +163,31 @@
 }
 @media (orientation: portrait) {
   .ld-board {
-    top: max(calc(var(--top) + var(--sh) * var(--tunnel-y)), calc(var(--tag-y) + var(--tag-h) + 8px));
+    /* in the tunnel's mouth, but higher if a tall enemy's tag would reach it */
+    --board-y: max(min(calc(var(--top) + var(--sh) * var(--tunnel-y)), calc(var(--heads) - 48px - var(--sw) * 0.3)), calc(var(--tag-y) + var(--tag-h) + 4px));
+    top: var(--board-y);
   }
 }
 .ld-hand-name {
-  font-size: clamp(18px, calc(var(--sw) * 0.026), 38px);
+  --size: clamp(18px, calc(var(--sw) * 0.026), 38px);
+  font-size: var(--size);
   white-space: nowrap;
 }
+@media (orientation: portrait) and (min-aspect-ratio: 13 / 25) {
+  /* Shorter phones and tablets: the score stands between the two fighters, from their heads
+     down, so the enemy's tag above can never cover it. */
+  .ld.ld-lantern {
+    --score-w: 29dvw;
+  }
+  .ld-board {
+    top: calc(var(--foot) - var(--fs) * 0.825 - 6px);
+  }
+  .ld-hand-name {
+    font-size: clamp(11px, calc(var(--score-w) / (var(--len) * 0.5)), var(--size));
+  }
+}
 .ld-total {
-  font: 400 min(calc(var(--sw) * var(--total)), calc(var(--sw) * var(--tunnel-w) / (var(--len) * 0.62)), 24dvh) / 1 var(--lan-font);
+  font: 400 min(calc(var(--sw) * var(--total)), calc(var(--score-w) / (var(--len) * 0.62)), 24dvh) / 1 var(--lan-font);
 }
 .ld-calc {
   font: 400 clamp(16px, calc(var(--sw) * 0.022), 30px) / 1.2 var(--lan-font);
@@ -195,9 +221,13 @@
 @media (max-aspect-ratio: 13 / 25) {
   /* here the tunnel's middle is behind the enemy's tag: move this down between the two */
   .ld-total ~ .ld-board-more {
-    margin-top: calc(var(--sh) * 0.052);
-    left: calc(var(--sw) * var(--tunnel-x) * -1);
+    position: absolute;
+    top: calc(var(--heads) - 4px - var(--board-y));
+    left: calc(50% - var(--sw) * var(--tunnel-x));
+    translate: -50% 0;
+    width: max-content;
     max-width: 128px;
+    margin: 0;
   }
   .ld-total ~ .ld-board-more > svg:last-child {
     display: none;
@@ -357,6 +387,12 @@
   translate: -50% 0;
   rotate: 45deg;
   background: inherit;
+}
+@media (orientation: portrait) {
+  .ld-intent {
+    /* small or low enemies: keep the tag up where the others have it, clear of the score */
+    bottom: min(calc(100% - min(var(--head-y), var(--heads)) + 10px), calc(100% - var(--tag-y) - var(--tag-h) - 44px));
+  }
 }
 @media (orientation: portrait) {
   /* near the edge: let it grow towards the middle instead of over the edge */
@@ -550,6 +586,7 @@
 }
 .ld-hand {
   position: relative;
+  z-index: 0; /* the cards stack among themselves, under the buttons */
   height: var(--hand-h);
 }
 .ld-hand .ld-fc,
@@ -600,7 +637,23 @@
     translate: calc(-50% + var(--kr) * (var(--cw) + 6px)) calc(var(--row) * var(--strip) + var(--kr) * var(--kr) * 1.6px);
     rotate: calc(var(--kr) * 1.3deg);
   }
-  /* the row behind only shows its top, so the rank and suit share one line there */
+  /* What you can tap is not the card itself but the strip of it that shows. It is the same
+     size in both rows, and it stays put when the card lifts, so a picked card in front
+     never takes taps from the one behind it. */
+  .ld-hand button.ld-fc {
+    pointer-events: none;
+  }
+  .ld-hand button.ld-fc::before {
+    content: '';
+    position: absolute;
+    inset: 0 -3px auto;
+    height: var(--strip);
+    pointer-events: auto;
+  }
+  .ld-hand button.ld-fc[aria-pressed='true']::before {
+    top: var(--lift);
+  }
+  /* rows only show their tops, so the rank and suit share one line */
   .ld-hand .ld-fc-rank {
     flex-direction: row;
     gap: 5px;
@@ -716,8 +769,19 @@
 @media (orientation: portrait) {
   .ld-actions {
     grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+    position: relative;
+    z-index: 1;
     max-width: 560px;
     margin: 14px auto 0;
+  }
+  .ld-actions::before {
+    /* the dark the front row sinks into */
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -16px -100vw calc(var(--pb) * -1);
+    background: linear-gradient(transparent, var(--lan-night) 30px);
+    pointer-events: none;
   }
 }
 @media (orientation: landscape) {

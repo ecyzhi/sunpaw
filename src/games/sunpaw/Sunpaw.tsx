@@ -1124,7 +1124,9 @@ function BattleView(props: {
       <div className="ld-sewer" aria-hidden="true" />
 
       <section className="ld-board" aria-live="polite">
-        <div className="ld-hand-name">{score ? score.name : 'Pick cards'}</div>
+        <div className="ld-hand-name" style={{ '--len': (score?.name ?? 'Pick cards').length } as CSSProperties}>
+          {score ? score.name : 'Pick cards'}
+        </div>
         {score && (
           <>
             <div className="ld-total" key={score.total} style={{ '--len': Math.max(2, String(score.total).length) } as CSSProperties}>

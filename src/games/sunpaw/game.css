@@ -508,6 +508,12 @@ button.ld-tag:active {
   --pipe-y: calc(max(var(--pt), 14px) + 20px);
   --tag-y: calc(var(--pipe-y) + 12px);
 }
+@media (orientation: portrait) {
+  .ld:has(> .ld-map-screen) {
+    --pipe-y: calc(var(--pt) + 2px);
+    --tag-y: calc(var(--pt) + 12px);
+  }
+}
 .ld-pipe-top {
   position: absolute;
   z-index: 3;
@@ -798,7 +804,7 @@ button.ld-tag:active {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 241, 210, 0.3) transparent;
-  padding: calc(var(--scene-h) * 0.79) var(--px) 0;
+  padding: calc(var(--scene-y) + var(--scene-h) * 0.79) var(--px) 0;
   /* what scrolls up passes behind the counters */
   -webkit-mask-image: linear-gradient(transparent calc(var(--tag-y) + var(--tag-h)), #000 calc(var(--tag-y) + var(--tag-h) + 26px));
   mask-image: linear-gradient(transparent calc(var(--tag-y) + var(--tag-h)), #000 calc(var(--tag-y) + var(--tag-h) + 26px));
@@ -850,6 +856,12 @@ button.ld-tag:active {
 }
 .ld-room h3 {
   margin: 20px 0 10px;
+}
+@media (orientation: portrait) {
+  .ld:has(> .ld-roomx) {
+    /* the pipe in the picture is at the top of the window, as in a fight */
+    --scene-y: calc(var(--pt) + 2px - var(--scene-h) * 0.15);
+  }
 }
 @media (orientation: portrait) and (max-height: 700px) {
   .ld:has(> .ld-roomx) {

@@ -32,6 +32,7 @@
   --top: calc(var(--foot) - var(--sh) * var(--ground));
   --pipe-y: calc(var(--top) + var(--sh) * var(--pipe));
   --tag-y: max(var(--pt), calc(var(--pipe-y) + 12px));
+  --pan: 0px; /* how far the picture is moved to the left */
 }
 /* Portrait: two overlapping rows of cards. Both show the same height of card (--strip):
    the front row hides the rest of the back one, and the buttons hide the rest of the front one. */
@@ -44,6 +45,12 @@
     --hand-h: calc(var(--strip) * 2);
     --act-h: clamp(48px, 6.4dvh, 58px);
     --foot: calc(100dvh - var(--pb) - var(--act-h) - 14px - var(--hand-h) - var(--lift) - 62px);
+    /* Height is short here, so the scene is scaled up until its pipe is at the top of the
+       window, with the counters right under it, and moved so the clear part of the tunnel
+       (beside the lantern) is in the middle, where the score is. */
+    --sh: max(calc((var(--foot) - var(--pt) - 2px) / (var(--ground) - var(--pipe))), calc(var(--foot) / var(--ground)), calc(100dvw / var(--ar)));
+    --tag-y: calc(var(--pt) + 12px);
+    --pan: max(0px, min(calc(var(--sw) * var(--tunnel-x)), calc((var(--sw) - 100dvw) / 2 - 1px)));
     --fs: min(52dvw, calc(var(--foot) * 0.55), 440px);
     --fx: min(calc(var(--sw) * 0.28), calc(50dvw - var(--fs) * 0.31 - 6px));
     /* about where the enemy's head is; its tag hangs just above, whatever the enemy's shape */
@@ -87,6 +94,7 @@
     --total: 0.17;
     --glow-x: 35%;
     --glow-y: 33%;
+    --fx: min(28dvw, calc(50dvw - var(--fs) * 0.31 - 6px));
   }
 }
 @media (min-width: 1000px) and (orientation: landscape) {
@@ -106,7 +114,7 @@
 }
 .ld-sewer {
   position: absolute;
-  left: var(--mid);
+  left: calc(var(--mid) - var(--pan));
   top: var(--top);
   width: var(--sw);
   height: var(--sh);
@@ -164,9 +172,19 @@
 }
 @media (orientation: portrait) {
   .ld-board {
-    /* in the tunnel's mouth, but higher if a tall enemy's tag would reach it */
-    --board-y: max(min(calc(var(--top) + var(--sh) * var(--tunnel-y)), calc(var(--heads) - 48px - var(--sw) * 0.3)), calc(var(--tag-y) + var(--tag-h) + 4px));
+    /* halfway between the counters and the enemy's tag, with room for two lines in the tag */
+    --under: calc(var(--tag-y) + var(--tag-h));
+    --over: calc(var(--heads) - 74px);
+    --board-h: calc(var(--sw) * var(--total) + 44px);
+    --board-y: max(calc(var(--under) + 4px), min(calc(var(--top) + var(--sh) * var(--tunnel-y)), calc((var(--under) + var(--over) - var(--board-h)) / 2)));
     top: var(--board-y);
+    left: var(--mid);
+    /* there is little room between the fighters: never let one hide a number */
+    z-index: 3;
+    pointer-events: none;
+  }
+  .ld-board-more {
+    pointer-events: auto;
   }
 }
 .ld-hand-name {
@@ -220,11 +238,15 @@
   inset: -8px -6px;
 }
 @media (max-aspect-ratio: 13 / 25) {
+  /* a big notch leaves less room above the enemy's tag: the number gives way first */
+  .ld-total {
+    font-size: min(calc(var(--sw) * var(--total)), calc(var(--score-w) / (var(--len) * 0.62)), max(40px, calc(var(--over) - var(--under) - 54px)));
+  }
   /* here the tunnel's middle is behind the enemy's tag: move this down between the two */
   .ld-total ~ .ld-board-more {
     position: absolute;
     top: calc(var(--heads) - 4px - var(--board-y));
-    left: calc(50% - var(--sw) * var(--tunnel-x));
+    left: 50%;
     translate: -50% 0;
     width: max-content;
     max-width: 128px;

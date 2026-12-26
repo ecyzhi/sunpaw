@@ -1426,7 +1426,7 @@ export const EVENTS: EventDef[] = [
     guest: 'witch',
     options: [
       {
-        label: 'Trade 3 random plain cards (8 to 10): your 5 lowest plain cards become Heart cards',
+        label: 'Trade 3 random plain cards (8 to 10): your 5 lowest plain cards become Heart cards (+2 max HP when one scores, twice each)',
         can: (r) => witchTakes(r).length >= 3 && plainCards(r).length >= 8,
         run: (r) => {
           const out = shuffle(r, witchTakes(r)).slice(0, 3);

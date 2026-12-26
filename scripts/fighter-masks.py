@@ -27,6 +27,9 @@ OUT = Path('src/games/sunpaw/art/masks')
 NO_CREAM = {'cave-bats', 'crow-bandit'}
 # ...and these lose only perfectly flat cream (felt always has some texture).
 POCKETS = {'mire-troll'}
+# Their masks come straight from felt-sticker.py's cutout, because they have cream or
+# white felt at the edge. Kept as they are; only their place in the index is measured.
+CUTOUT = {'witch', 'sewer-wraith', 'porcupine-king', 'pangolin-king'}
 
 
 def drop_specks(fg, n):
@@ -77,9 +80,12 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     index = {}
     for path in sorted(SRC.glob('*.webp')):
-        m = mask(path)
+        kept = path.stem in CUTOUT
+        m = Image.open(OUT / path.name).convert('RGBA').getchannel('A') if kept else mask(path)
         box = m.point(lambda v: 255 if v > 128 else 0).getbbox()
         index[path.stem] = {'head': round(box[1] / m.height, 3), 'feet': round(box[3] / m.height, 3)}
+        if kept:
+            continue
         out = Image.new('RGBA', m.size, (255, 255, 255, 0))
         out.putalpha(m)
         out.save(OUT / path.name, lossless=True, quality=100, method=6)

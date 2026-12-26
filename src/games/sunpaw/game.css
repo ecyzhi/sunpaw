@@ -339,6 +339,7 @@ button.ld-tag:active {
 .ld-fc.s-shield { background-image: url('./art/fight/card-shield.webp'); }
 .ld-fc.s-herb { background-image: url('./art/fight/card-herb.webp'); }
 .ld-fc.s-rune { background-image: url('./art/fight/card-rune.webp'); }
+.ld-fc.s-wraith { background-color: #56707c; background-image: url('./art/fight/card-wraith.webp'); }
 .ld-fc-rank {
   position: absolute;
   left: 8%;
@@ -423,6 +424,11 @@ button.ld-tag:active {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
   gap: 8px;
+}
+/* picking several cards at a nap spot king */
+.ld-deck .ld-fc[aria-pressed='true'] {
+  outline: 4px solid var(--text);
+  outline-offset: 1px;
 }
 .ld-modlist {
   margin: 14px 0 0;

@@ -55,6 +55,14 @@
     "head": 0.096,
     "feet": 0.911
   },
+  "pangolin-king": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "porcupine-king": {
+    "head": 0.086,
+    "feet": 0.914
+  },
   "prickly-hog": {
     "head": 0.107,
     "feet": 0.911
@@ -71,6 +79,10 @@
     "head": 0.073,
     "feet": 0.924
   },
+  "sewer-wraith": {
+    "head": 0.086,
+    "feet": 0.914
+  },
   "sneaky-pup": {
     "head": 0.091,
     "feet": 0.911
@@ -86,5 +98,9 @@
   "toad-queen": {
     "head": 0.094,
     "feet": 0.911
+  },
+  "witch": {
+    "head": 0.089,
+    "feet": 0.914
   }
 }

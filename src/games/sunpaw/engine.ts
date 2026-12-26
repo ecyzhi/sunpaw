@@ -4,16 +4,19 @@
 // saved run picks up exactly where it was.
 
 import {
+  CHAPTERS,
   ENEMIES,
   HANDS,
   KINGS,
   KING_CARDS,
   RELICS,
+  chapterById,
   enemyById,
   kingById,
   relicById,
   type RelicDef,
   MAX_SPICE,
+  type ChapterId,
   type HandName,
   type Intent,
   type KingId,
@@ -93,7 +96,7 @@ export interface Reward {
   relicTaken: boolean;
   /** Max HP gained (the Lonely Wraith). */
   maxHp?: number;
-  /** Endless: the Hollow King fell, so leaving goes down into the next dungeon. */
+  /** Endless: the boss fell, so leaving goes on into the next chapter. */
   nextDepth?: boolean;
 }
 
@@ -155,7 +158,9 @@ export interface Run {
   log: (string | LogEntry)[];
   fights: number;
   best: number;
-  /** Endless mode: after the Hollow King a new, harder dungeon begins. */
+  /** The chapter this map is in. Older saves don't have it (the sewer). */
+  chapter?: ChapterId;
+  /** Endless mode: after the boss a new, harder map begins, in another chapter picked at random. */
   mode?: 'story' | 'endless';
   /** Endless mode: how many dungeons have been cleared (0 on the first). */
   depth?: number;
@@ -215,9 +220,14 @@ export interface RunOptions {
   pack?: string;
   /** Unlocked relic ids (from the profile). */
   extras?: string[];
+  /** Story mode: the chapter to play. Endless picks its own. */
+  chapter?: ChapterId;
 }
 
 export const isEndless = (run: Run) => run.mode === 'endless';
+export const chapterOf = (run: Run) => chapterById(run.chapter ?? 'sewer');
+/** Whether an enemy lives in the run's chapter. */
+const livesHere = (run: Run, e: { chapter?: ChapterId }) => (e.chapter ?? 'sewer') === chapterOf(run).id;
 export const depthOf = (run: Run) => run.depth ?? 0;
 /** Floors gone down across every dungeon of an endless run (the floor in story mode). */
 export const totalFloor = (run: Run) => depthOf(run) * FLOORS + floorOf(run);
@@ -254,8 +264,14 @@ export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story', o
   if (pack === 'picnic') for (const c of shuffle(run, run.deck.slice()).slice(0, 3)) c.mod = pick(run, MOD_LIST);
   if (pack !== 'tidy') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'common' && inPool(run, r))).id);
   if (pack === 'shiny') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'uncommon' && inPool(run, r))).id);
+  run.chapter = mode === 'endless' ? rollChapter(run) : (opts.chapter ?? 'city');
   run.map = makeMap(run);
   return run;
+}
+
+/** Endless: any chapter, but never the same one twice in a row. */
+function rollChapter(run: Run, last?: ChapterId): ChapterId {
+  return pick(run, CHAPTERS.filter((c) => c.id !== last)).id;
 }
 
 function makeMap(run: Run): MapNode[] {
@@ -347,15 +363,15 @@ export function enterNode(run: Run, id: number) {
   if (node.type === 'elite' || node.type === 'boss') liftCurse(run);
   switch (node.type) {
     case 'fight': {
-      const pool = ENEMIES.filter((e) => (node.floor <= 3 ? e.tier === 'easy' : e.tier === 'easy' || e.tier === 'normal') && node.floor >= (e.from ?? 0));
+      const pool = ENEMIES.filter((e) => livesHere(run, e) && (node.floor <= 3 ? e.tier === 'easy' : e.tier === 'easy' || e.tier === 'normal') && node.floor >= (e.from ?? 0));
       startBattle(run, pick(run, pool).id);
       break;
     }
     case 'elite':
-      startBattle(run, pick(run, ENEMIES.filter((e) => e.tier === 'elite' && !e.event && node.floor >= (e.from ?? 0))).id);
+      startBattle(run, pick(run, ENEMIES.filter((e) => livesHere(run, e) && e.tier === 'elite' && !e.event && node.floor >= (e.from ?? 0))).id);
       break;
     case 'boss':
-      startBattle(run, 'hollow-king');
+      startBattle(run, chapterOf(run).boss);
       break;
     case 'camp':
       run.camp = { done: null, king: rollKing(run) };
@@ -1055,13 +1071,14 @@ export function sharpen(run: Run, id: number) {
 export function backToMap(run: Run) {
   run.battle = undefined;
   if (run.reward?.nextDepth) {
-    // Endless: a fresh dungeon, one level harder. Catch your breath first.
+    // Endless: another chapter, one level harder. Catch your breath first.
     run.depth = depthOf(run) + 1;
+    run.chapter = rollChapter(run, chapterOf(run).id);
     run.map = makeMap(run);
     run.path = [];
     run.hp = Math.min(run.max, run.hp + Math.round(run.max * 0.3));
     run.reward = undefined;
-    log(run, `You climb down to depth ${run.depth + 1}. The pipes get gloomier.`);
+    log(run, `Depth ${run.depth + 1}: ${chapterOf(run).name}. Everyone here is tougher.`);
   }
   run.screen = 'map';
 }
@@ -1095,7 +1112,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'well',
     name: 'Wishing Well',
-    text: 'Coins glint at the bottom of an old drain. A frog inside says it grants wishes.',
+    text: 'Coins glint at the bottom of an old well. A frog inside says it grants wishes.',
     options: [
       {
         label: 'Throw in 30 gold',
@@ -1135,7 +1152,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'healer',
     name: 'Kind Bunny',
-    text: 'A bunny nurse offers a bandage, or a coin purse she found in the pipes.',
+    text: 'A bunny nurse offers a bandage, or a coin purse she found on the way.',
     options: [
       {
         label: 'Accept healing (+20 HP)',
@@ -1179,7 +1196,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'forge',
     name: 'Owl’s Workshop',
-    text: 'A sleepy owl tinkers by a warm boiler. She could add a little magic to one card.',
+    text: 'A sleepy owl tinkers by a warm stove. She could add a little magic to one card.',
     options: [
       {
         label: 'Give a random card a random mod',
@@ -1204,7 +1221,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'bones',
     name: 'Lost and Found',
-    text: 'A heap of things washed down the drain. Something good might be inside, and something grumpy too.',
+    text: 'A heap of things somebody lost. Something good might be inside, and something grumpy too.',
     options: [
       {
         label: 'Dig in (+1 card, lose 5 HP)',
@@ -1223,7 +1240,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'mushrooms',
     name: 'Glowing Mushrooms',
-    text: 'Little blue mushrooms glow along a damp pipe. They smell like toast.',
+    text: 'Little blue mushrooms glow in a damp corner. They smell like toast.',
     options: [
       {
         label: 'Eat one (60%: +6 max HP, or lose 8 HP)',
@@ -1253,7 +1270,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'mole',
     name: 'Tidy Mole',
-    text: 'A mole in an apron is sweeping the tunnel. “Got anything you don’t need, dear?”',
+    text: 'A mole in an apron is sweeping the path. “Got anything you don’t need, dear?”',
     options: [
       {
         label: 'Give away your 2 lowest plain cards',
@@ -1279,7 +1296,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'cricket',
     name: 'Cricket Busker',
-    text: 'A cricket fiddles a jolly tune under a grate. The notes bounce off the walls.',
+    text: 'A cricket fiddles a jolly tune in the dark. The notes bounce all around.',
     options: [
       {
         label: 'Tip 20 gold: a random card gets Echo',
@@ -1327,7 +1344,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'guard',
     name: 'Sleepy Rat Guard',
-    text: 'A rat guard snores on a crate of the Rat King’s coins.',
+    text: 'A rat guard snores on a crate of stolen coins.',
     options: [
       {
         label: 'Tiptoe and grab some (70%: +45 gold, or lose 12 HP)',
@@ -1348,8 +1365,8 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'shower',
-    name: 'Leaky Pipe',
-    text: 'Warm, clean water pours from a crack in a pipe. A perfect shower.',
+    name: 'Warm Spring',
+    text: 'Warm, clean water bubbles up between the stones. A perfect shower.',
     options: [
       {
         label: 'Splash about (heal 25% of max HP)',
@@ -1372,7 +1389,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'hive',
     name: 'Bee Hive',
-    text: 'A hive hangs from a pipe, dripping honey. The bees look busy and a bit cross.',
+    text: 'A hive hangs overhead, dripping honey. The bees look busy and a bit cross.',
     options: [
       {
         label: 'Reach in (lose 12 HP, find a relic)',
@@ -1512,14 +1529,16 @@ export interface Stats {
   bestEndless?: number;
   /** Highest spice level unlocked (meta.ts). */
   spice?: number;
-  /** Highest spice level the Rat King was beaten on. */
+  /** Highest spice level a boss was beaten on. */
   bestSpice?: number;
   /** Goal ids completed (meta.ts GOALS). */
   goals?: string[];
   /** Enemy ids beaten at least once (meta.ts naturalist goal). */
   beaten?: string[];
-  /** The spice level and backpack picked last time, offered again. */
-  last?: { spice: number; pack: string };
+  /** How many chapters are open in story mode (the first ones in CHAPTERS). */
+  chapters?: number;
+  /** The spice level, backpack and chapter picked last time, offered again. */
+  last?: { spice: number; pack: string; chapter?: ChapterId };
 }
 
 export function loadRun(): Run | null {

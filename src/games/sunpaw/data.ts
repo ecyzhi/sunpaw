@@ -149,6 +149,7 @@ export interface Intent {
   leech?: boolean;
 }
 
+export type ChapterId = 'city' | 'sewer' | 'sea' | 'island' | 'mangrove';
 export type EnemyTier = 'easy' | 'normal' | 'elite' | 'boss';
 export interface EnemyDef {
   id: string;
@@ -157,6 +158,8 @@ export interface EnemyDef {
   tier: EnemyTier;
   text: string;
   moves: Intent[];
+  /** The chapter it lives in (CHAPTERS). None: the sewer. */
+  chapter?: ChapterId;
   /** Earliest floor it can appear on (fights and elites). */
   from?: number;
   /** Only met in a curious spot: as tough as its tier, but never rolled for a fight or elite room. */
@@ -186,9 +189,117 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'toad-queen', name: 'Toad Queen', hp: 780, tier: 'elite', text: 'Elite. Sits on her lily throne and grows warts that sting.', moves: [{ blk: 60, heal: 40 }, { atk: 16, hits: 2, weak: 1 }, { atk: 44, spikes: 2 }] },
   { id: 'sewer-wraith', name: 'Lonely Wraith', hp: 720, tier: 'elite', event: true, text: 'As tough as an elite. It only wants to be scary, and it is very good at it.', moves: [{ dim: 1, atk: 22 }, { atk: 11, hits: 3 }, { blk: 55, frail: 2 }, { weak: 1, atk: 16, pierce: 10 }] },
   { id: 'hollow-king', name: 'The Rat King', hp: 1660, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 22, pierce: 10 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
+  // The Stolen Honey: forest and city.
+  { id: 'rat-scout', name: 'Rat Scout', hp: 250, tier: 'easy', chapter: 'city', text: 'Spots you a mile off and points out your weak side.', moves: [{ weak: 1, atk: 14 }, { atk: 24 }, { atk: 11, hits: 2 }] },
+  { id: 'acorn-squirrel', name: 'Acorn Squirrel', hp: 240, tier: 'easy', chapter: 'city', text: 'Throws acorns first and asks questions later.', moves: [{ atk: 8, hits: 3 }, { str: 1, blk: 20 }, { atk: 9, hits: 3 }] },
+  { id: 'alley-pigeon', name: 'Alley Pigeon', hp: 320, tier: 'easy', chapter: 'city', text: 'Puffs up, struts about and pecks at your pockets.', moves: [{ blk: 36, atk: 14 }, { steal: 10, atk: 15 }, { atk: 34 }] },
+  { id: 'stray-kitten', name: 'Stray Kitten', hp: 270, tier: 'easy', chapter: 'city', text: 'Adorable, until the claws come out.', moves: [{ atk: 10, hits: 2 }, { shred: 1, atk: 11, hits: 2 }, { atk: 25 }] },
+  { id: 'rat-drummer', name: 'Rat Drummer', hp: 420, tier: 'normal', chapter: 'city', text: 'Every drum roll makes it march a little harder.', moves: [{ str: 2, blk: 40 }, { atk: 13, hits: 2 }, { atk: 28 }] },
+  { id: 'sly-fox', name: 'Sly Fox', hp: 400, tier: 'normal', chapter: 'city', text: 'Smiles, bows and leaves with your coins. Beat it to get them back.', moves: [{ steal: 15, atk: 20 }, { frail: 2, atk: 22 }, { atk: 12, hits: 2, pierce: 5 }] },
+  { id: 'night-owl', name: 'Night Owl', hp: 440, tier: 'normal', chapter: 'city', text: 'Its big eyes make everything else look dark.', moves: [{ dim: 1, atk: 20 }, { atk: 30 }, { blk: 50, weak: 1 }] },
+  { id: 'alley-cat', name: 'Alley Cat', hp: 700, tier: 'elite', chapter: 'city', text: 'Elite. Runs this street, and wants you to know it.', moves: [{ atk: 13, hits: 2, weak: 1 }, { str: 1, blk: 50 }, { shred: 1, atk: 10, hits: 3 }] },
+  { id: 'wild-boar', name: 'Wild Boar', hp: 800, tier: 'elite', chapter: 'city', text: 'Elite. Lowers its head, then comes at you all at once.', moves: [{ blk: 70, str: 1 }, { atk: 36 }, { atk: 15, hits: 2, pierce: 6 }] },
+  { id: 'rat-captain', name: 'Rat Captain', hp: 1540, tier: 'boss', chapter: 'city', text: 'Boss. He leads the rat army, and the honey raid was his idea.', moves: [{ atk: 18, hits: 2, blk: 30 }, { str: 1, blk: 80 }, { atk: 13, hits: 3 }, { steal: 20, atk: 26, weak: 1 }, { shred: 1, atk: 24, pierce: 10 }] },
+  // The Plank at Sea: river and ocean.
+  { id: 'nipper-crab', name: 'Nipper Crab', hp: 290, tier: 'easy', chapter: 'sea', text: 'Snip, snap, hide behind the claws.', moves: [{ atk: 11, hits: 2 }, { blk: 40, atk: 12 }, { atk: 12, hits: 2 }] },
+  { id: 'jelly-twins', name: 'Jelly Twins', hp: 230, tier: 'easy', chapter: 'sea', text: 'They only want a hug. It tingles.', moves: [{ weak: 1, atk: 8, hits: 2 }, { spikes: 1, atk: 14 }, { atk: 11, hits: 2 }] },
+  { id: 'cheeky-gull', name: 'Cheeky Gull', hp: 250, tier: 'easy', chapter: 'sea', text: 'Anything shiny is lunch. Beat it to get your gold back.', moves: [{ steal: 12, atk: 13 }, { atk: 24 }, { atk: 8, hits: 3 }] },
+  { id: 'puffer-fish', name: 'Puffer Fish', hp: 310, tier: 'easy', chapter: 'sea', text: 'The crosser it gets, the pricklier it is.', moves: [{ blk: 32, spikes: 1 }, { atk: 27 }, { atk: 12, hits: 2 }] },
+  { id: 'sword-fish', name: 'Swordfish', hp: 400, tier: 'normal', chapter: 'sea', text: 'Its nose goes straight past your block.', moves: [{ atk: 22, pierce: 10 }, { atk: 14, hits: 2 }, { str: 1, pierce: 16 }] },
+  { id: 'hermit-crab', name: 'Hermit Crab', hp: 500, tier: 'normal', chapter: 'sea', text: 'Very shy, very stubborn, and its house comes too.', moves: [{ blk: 70 }, { atk: 30, blk: 20 }, { atk: 34, heal: 20 }] },
+  { id: 'moray-eel', name: 'Moray Eel', hp: 420, tier: 'normal', chapter: 'sea', text: 'Bites, holds on and feels much better for it.', moves: [{ atk: 24, leech: true }, { frail: 2, blk: 30 }, { atk: 13, hits: 2, leech: true }] },
+  { id: 'pirate-pelican', name: 'Pirate Pelican', hp: 780, tier: 'elite', chapter: 'sea', text: 'Elite. Your gold goes in the bag. Win to get it back.', moves: [{ steal: 25, atk: 20 }, { atk: 12, hits: 3 }, { blk: 60, str: 1 }, { shred: 1, atk: 34 }] },
+  { id: 'hammer-shark', name: 'Hammerhead', hp: 850, tier: 'elite', chapter: 'sea', text: 'Elite. Smells honey from miles away and swings its whole head at you.', moves: [{ atk: 38 }, { shred: 1, atk: 16, hits: 2 }, { blk: 50, str: 2 }] },
+  { id: 'old-kraken', name: 'Old Kraken', hp: 1700, tier: 'boss', chapter: 'sea', text: 'Boss. Eight arms, one crown and no patience for visitors.', moves: [{ atk: 10, hits: 4 }, { dim: 1, blk: 80 }, { atk: 40, frail: 1 }, { str: 1, atk: 9, hits: 4 }, { weak: 2, atk: 16, pierce: 12 }] },
+  // The Lantern Island: jungle and ruins.
+  { id: 'hornet-guards', name: 'Hornet Guards', hp: 240, tier: 'easy', chapter: 'island', text: 'Three little spears, all pointing at you.', moves: [{ atk: 8, hits: 3 }, { pierce: 6, atk: 12 }, { atk: 9, hits: 3 }] },
+  { id: 'chameleon', name: 'Chameleon', hp: 280, tier: 'easy', chapter: 'island', text: 'Now you see it, now you only feel the tongue.', moves: [{ dim: 1, blk: 26 }, { atk: 28 }, { atk: 26, weak: 1 }] },
+  { id: 'glow-beetle', name: 'Glow Beetle', hp: 300, tier: 'easy', chapter: 'island', text: 'Its tummy lights up before it bumps you.', moves: [{ dim: 1, atk: 14 }, { str: 1, heal: 20 }, { atk: 14, hits: 2 }] },
+  { id: 'loud-parrot', name: 'Loud Parrot', hp: 250, tier: 'easy', chapter: 'island', text: 'So loud that your paws go wobbly.', moves: [{ frail: 1, weak: 1, atk: 10 }, { atk: 24 }, { atk: 11, hits: 2 }] },
+  { id: 'snap-flower', name: 'Snap Flower', hp: 390, tier: 'normal', chapter: 'island', text: 'A flower with teeth. It grows back what it loses.', moves: [{ atk: 28, leech: true }, { heal: 40, blk: 26 }, { shred: 1, atk: 15, hits: 2 }] },
+  { id: 'stone-idol', name: 'Stone Idol', hp: 530, tier: 'normal', chapter: 'island', text: 'It has been grumpy for a thousand years.', moves: [{ blk: 70, str: 1 }, { atk: 30 }, { atk: 26, frail: 1 }] },
+  { id: 'jungle-boa', name: 'Jungle Boa', hp: 430, tier: 'normal', chapter: 'island', text: 'Each squeeze is a little tighter than the last.', moves: [{ atk: 12, hits: 2, str: 1 }, { weak: 2, blk: 36 }, { atk: 30 }] },
+  { id: 'moss-golem', name: 'Moss Golem', hp: 920, tier: 'elite', chapter: 'island', text: 'Elite. Slow, heavy and covered in flowers. The moss patches it up.', moves: [{ atk: 38 }, { blk: 60, heal: 40 }, { atk: 30, frail: 2 }, { str: 2, blk: 40 }] },
+  { id: 'masked-panther', name: 'Masked Panther', hp: 720, tier: 'elite', chapter: 'island', text: 'Elite. You never hear it. You only see the mask.', moves: [{ dim: 1, atk: 24 }, { atk: 11, hits: 3, pierce: 10 }, { blk: 50, weak: 2 }] },
+  { id: 'hornet-queen', name: 'Hornet Queen', hp: 1620, tier: 'boss', chapter: 'island', text: 'Boss. She keeps the only map that shows the way home.', moves: [{ atk: 12, hits: 3, pierce: 6 }, { spikes: 1, blk: 70 }, { atk: 38, weak: 1 }, { str: 1, heal: 60 }, { shred: 1, atk: 17, hits: 2 }] },
+  // The Way Home: mangrove.
+  { id: 'mudskipper', name: 'Mudskipper', hp: 260, tier: 'easy', chapter: 'mangrove', text: 'Hops, flops and flicks mud in your eyes.', moves: [{ dim: 1, atk: 12 }, { atk: 11, hits: 2 }, { atk: 26 }] },
+  { id: 'fiddler-crab', name: 'Fiddler Crab', hp: 290, tier: 'easy', chapter: 'mangrove', text: 'One claw is for waving. The other one is not.', moves: [{ blk: 34 }, { atk: 36 }, { atk: 24, blk: 14 }] },
+  { id: 'mosquito-trio', name: 'Mosquito Trio', hp: 220, tier: 'easy', chapter: 'mangrove', text: 'Every sip that gets past your block heals them.', moves: [{ atk: 7, hits: 3, leech: true }, { weak: 1, atk: 12 }, { atk: 8, hits: 3, leech: true }] },
+  { id: 'snatchy-monkey', name: 'Snatchy Monkey', hp: 270, tier: 'easy', chapter: 'mangrove', text: 'That jar on its back looks familiar. Beat it to get your gold back.', moves: [{ steal: 14, atk: 12 }, { atk: 9, hits: 3 }, { steal: 10, atk: 20 }] },
+  { id: 'river-otter', name: 'River Otter', hp: 430, tier: 'normal', chapter: 'mangrove', text: 'Keeps its best pebble for bonking bears.', moves: [{ atk: 32 }, { blk: 44, heal: 24 }, { atk: 13, hits: 2, weak: 1 }] },
+  { id: 'grey-heron', name: 'Grey Heron', hp: 400, tier: 'normal', chapter: 'mangrove', text: 'Waits, and waits, and then strikes past your block.', moves: [{ blk: 40, str: 1 }, { atk: 24, pierce: 14 }, { atk: 30 }] },
+  { id: 'archer-fish', name: 'Archer Fish', hp: 380, tier: 'normal', chapter: 'mangrove', text: 'Never misses, and always aims for the nose.', moves: [{ dim: 1, atk: 9, hits: 3 }, { frail: 2, atk: 18 }, { atk: 14, hits: 2, pierce: 4 }] },
+  { id: 'monitor-lizard', name: 'Monitor Lizard', hp: 880, tier: 'elite', chapter: 'mangrove', text: 'Elite. Swings its tail as if it owns the river.', moves: [{ atk: 36 }, { str: 1, blk: 56 }, { atk: 17, hits: 2, frail: 1 }] },
+  { id: 'monkey-chief', name: 'Monkey Chief', hp: 800, tier: 'elite', chapter: 'mangrove', text: 'Elite. His nose knows where the honey is.', moves: [{ steal: 20, atk: 22 }, { str: 1, blk: 66 }, { atk: 13, hits: 3 }, { weak: 2, atk: 28 }] },
+  { id: 'mudjaw', name: 'Old Mudjaw', hp: 1780, tier: 'boss', chapter: 'mangrove', text: 'Boss. He looks like a log until he opens one yellow eye. Nobody passes.', moves: [{ blk: 70, heal: 40 }, { atk: 42 }, { shred: 1, atk: 20, hits: 2 }, { str: 1, atk: 24, frail: 1 }, { atk: 15, hits: 3, pierce: 8 }] },
 ];
 
 export const enemyById = (id: string) => ENEMIES.find((e) => e.id === id)!;
+
+/** The story, in order. Each chapter is one map with its own enemies, boss and fight scene (art/fight/<id>-wide.webp and -tall.webp). */
+export interface ChapterDef {
+  id: ChapterId;
+  name: string;
+  /** Where it is, in a few words. */
+  place: string;
+  boss: string;
+  /** Shown when picking the chapter and above its map. */
+  text: string;
+  /** Title and text of the end screen when its boss is beaten. */
+  wonTitle: string;
+  won: string;
+}
+
+export const CHAPTERS: ChapterDef[] = [
+  {
+    id: 'city',
+    name: 'The Stolen Honey',
+    place: 'Forest and city',
+    boss: 'rat-captain',
+    text: 'Beru wakes to an empty honey jar and a trail of sticky paw prints. The rat army took it all! The trail leads out of the forest and into the big city.',
+    wonTitle: 'The Rat Captain retreats',
+    won: 'The Rat Captain drops his sword and dives down a drain. Honey drips lead after him, down into the dark. Beru takes a deep breath and follows.',
+  },
+  {
+    id: 'sewer',
+    name: 'The Rat King’s Sewer',
+    place: 'Sewer',
+    boss: 'hollow-king',
+    text: 'The honey trail drips down a drain. Somewhere at the bottom of these pipes, the Rat King sits on a pile of stolen jars.',
+    wonTitle: 'The Rat King runs off',
+    won: 'The Rat King drops his crown and scurries off. Beru has just picked up the last full jar when the pipes burst, and the flood sweeps them both out to sea.',
+  },
+  {
+    id: 'sea',
+    name: 'The Plank at Sea',
+    place: 'River and ocean',
+    boss: 'old-kraken',
+    text: 'Beru wakes on a floating plank, hugging the last jar. There is no forest in sight, only waves, and everyone out here likes honey.',
+    wonTitle: 'The Old Kraken sinks away',
+    won: 'The Old Kraken grumbles and slips back under the waves. A little lost boat bobs up beside the plank. Beru climbs in and sails towards a glow on the horizon.',
+  },
+  {
+    id: 'island',
+    name: 'The Lantern Island',
+    place: 'Jungle and ruins',
+    boss: 'hornet-queen',
+    text: 'The boat lands on an island of glowing flowers. The bees here know the way to Beru’s forest, but a jealous queen guards their map.',
+    wonTitle: 'The Hornet Queen gives in',
+    won: 'The Hornet Queen huffs and hands over the map. The bees cheer, and point Beru’s little boat towards the misty mangroves and home.',
+  },
+  {
+    id: 'mangrove',
+    name: 'The Way Home',
+    place: 'Mangrove',
+    boss: 'mudjaw',
+    text: 'The roots twist like a maze and the tide hides every path. Home is just past the last bend, but the log across the river has opened one yellow eye.',
+    wonTitle: 'Home at last',
+    won: 'Old Mudjaw was only hungry, and a little lonely. Beru shares the last jar, and Mudjaw carries him all the way home. In spring a new pot of honey waits at Beru’s door, with tiny rat paw prints on the lid.',
+  },
+];
+
+export const chapterById = (id: ChapterId) => CHAPTERS.find((c) => c.id === id)!;
 
 /** Starting backpacks: the deck, relic and gold a run begins with. */
 export interface BackpackDef {
@@ -207,11 +318,11 @@ export const BACKPACKS: BackpackDef[] = [
 ];
 
 /**
- * Spice levels: a difficulty ladder unlocked one step at a time by beating the
- * Rat King. Each level adds its rule on top of every level below it.
+ * Spice levels: a difficulty ladder unlocked one step at a time by beating a
+ * chapter's boss. Each level adds its rule on top of every level below it.
  */
 export const SPICE: { name: string; text: string }[] = [
-  { name: 'Mild', text: 'The sewers as they are.' },
+  { name: 'Mild', text: 'The world as it is.' },
   { name: 'Grumpy pests', text: 'Enemies have 10% more HP.' },
   { name: 'Light purse', text: 'Fights give 25% less gold.' },
   { name: 'Bossy elites', text: 'Elites have 20% more HP and +2 strength.' },
@@ -220,7 +331,7 @@ export const SPICE: { name: string; text: string }[] = [
   { name: 'Greedy peddler', text: 'The peddler’s prices are 20% higher.' },
   { name: 'Sharp teeth', text: 'Every enemy has +1 strength.' },
   { name: 'Slim pickings', text: 'Card rewards offer 2 cards instead of 3.' },
-  { name: 'Royal guard', text: 'The Rat King has 25% more HP.' },
+  { name: 'Royal guard', text: 'Bosses have 25% more HP.' },
   { name: 'Tired paws', text: '1 fewer discard each turn.' },
 ];
 export const MAX_SPICE = SPICE.length - 1;

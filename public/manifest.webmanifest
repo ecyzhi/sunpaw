@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Sunpaw",
   "short_name": "Sunpaw",
-  "description": "A cute roguelike deckbuilder: help a baby sun bear fight down twelve sewer floors with poker hands.",
+  "description": "A cute roguelike deckbuilder: help a baby sun bear get his honey back and find his way home by playing poker hands.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

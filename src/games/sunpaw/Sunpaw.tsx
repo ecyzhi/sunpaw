@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { BACKPACKS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, WRAITH, enemyById, kingById, relicById, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
+import { BACKPACKS, CHAPTERS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, WRAITH, enemyById, kingById, relicById, type ChapterId, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
 import {
   EVENTS,
   FLOORS,
@@ -27,6 +27,7 @@ import {
   shopHeal,
   shopHpUp,
   HP_UP,
+  chapterOf,
   depthOf,
   isEndless,
   kingCards,
@@ -51,7 +52,7 @@ import { Icon, iconPath } from './icons';
 import { artOf, EnemySprite, Fighter, fighterBox, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
 import { LOGO, RELIC_ART, ROOMS, UI, type RoomArt } from './ui-art';
-import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
+import { GOALS, backpackOpen, chaptersOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource/bagel-fat-one/latin-400.css';
 import './game.css';
@@ -72,6 +73,7 @@ export default function Sunpaw() {
   const statsRef = useRef(stats);
   statsRef.current = stats;
   const [setup, setSetup] = useState<Mode | null>(null);
+  const [setupAt, setSetupAt] = useState<ChapterId>();
   const [showGoals, setShowGoals] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [playing, setPlaying] = useState(false);
@@ -118,7 +120,7 @@ export default function Sunpaw() {
       document.removeEventListener('click', click, true);
     };
   }, []);
-  // Music follows the screen: calm between fights, livelier in fights, darker for the Rat King.
+  // Music follows the screen: calm between fights, livelier in fights, darker for a boss.
   const screen = playing && run ? run.screen : 'title';
   const bossFight = !!run?.battle?.boss;
   useEffect(() => {
@@ -180,6 +182,7 @@ export default function Sunpaw() {
     }
     const news: Omit<Toast, 'key'>[] = pr.done.map((id) => ({ title: `Goal: ${goalById(id).name}`, body: rewardsOf(id).length ? `Unlocked ${rewardsOf(id).join(', ')}` : goalById(id).text }));
     if (pr.spice) news.push({ title: `Spice ${pr.spice} unlocked`, body: `${SPICE[pr.spice].name}: ${SPICE[pr.spice].text}` });
+    if (pr.chapter) news.push({ title: `Chapter ${pr.chapter + 1} opened`, body: CHAPTERS[pr.chapter].name });
     // When the run ends here, the end screen lists them instead.
     if (news.length && next.screen !== 'won' && next.screen !== 'over') {
       const add = news.map((t) => ({ ...t, key: floatKey.current++ }));
@@ -227,16 +230,17 @@ export default function Sunpaw() {
     }
   }
 
-  /** New run: once anything is unlocked, first pick a backpack and spice level. */
-  function startNew(mode: Mode = run?.mode ?? 'story') {
-    if (spiceUnlocked(stats) > 0 || BACKPACKS.some((b) => b.unlock && backpackOpen(stats, b.id))) setSetup(mode);
-    else beginRun(mode, 0, 'classic');
+  /** New run: once anything is unlocked, first pick a chapter, backpack and spice level. */
+  function startNew(mode: Mode = run?.mode ?? 'story', chapter?: ChapterId) {
+    setSetupAt(chapter);
+    if (spiceUnlocked(stats) > 0 || (mode === 'story' && chaptersOpen(stats) > 1) || BACKPACKS.some((b) => b.unlock && backpackOpen(stats, b.id))) setSetup(mode);
+    else beginRun(mode, 0, 'classic', 'city');
   }
 
-  function beginRun(mode: Mode, spice: number, pack: string) {
+  function beginRun(mode: Mode, spice: number, pack: string, chapter: ChapterId) {
     setSetup(null);
-    const r = newRun(Date.now(), mode, { spice, pack, extras: unlockedRelics(stats) });
-    const s = { ...stats, runs: stats.runs + 1, last: { spice, pack } };
+    const r = newRun(Date.now(), mode, { spice, pack, chapter, extras: unlockedRelics(stats) });
+    const s = { ...stats, runs: stats.runs + 1, last: { spice, pack, chapter } };
     setStats(s);
     saveStats(s);
     runRef.current = r;
@@ -261,7 +265,7 @@ export default function Sunpaw() {
       <Title run={run} stats={stats} onNew={() => startNew('story')} onEndless={() => startNew('endless')} onContinue={() => setPlaying(true)} onGallery={() => setShowGallery(true)} onGoals={() => setShowGoals(true)} onSettings={() => setShowSettings(true)} onHelp={() => setShowHelp(true)}>
         {showGallery && <Gallery run={run} stats={stats} onClose={() => setShowGallery(false)} />}
         {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
-        {setup && <RunSetup mode={setup} stats={stats} replaces={!!run} onStart={beginRun} onClose={() => setSetup(null)} />}
+        {setup && <RunSetup mode={setup} stats={stats} first={setupAt} replaces={!!run} onStart={beginRun} onClose={() => setSetup(null)} />}
         {showSettings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
             <SoundPanel snd={snd} setSnd={setSnd} />
@@ -305,7 +309,7 @@ export default function Sunpaw() {
 
   return (
     <div
-      className={inBattle ? 'ld ld-lantern' : 'ld'}
+      className={`${inBattle ? 'ld ld-lantern' : 'ld'} ld-ch-${chapterOf(run).id}`}
       style={holds ? ({ '--n': holds, '--half': Math.ceil(holds / 2) } as CSSProperties) : undefined}
     >
       <Tags run={run} left={pile?.left} fighting={inBattle} onDeck={openDeck} onMenu={() => setConfirmQuit(true)} />
@@ -386,9 +390,9 @@ export default function Sunpaw() {
       {run.screen === 'event' && <EventView run={run} act={act} />}
       {run.screen === 'treasure' && <TreasureView run={run} act={act} />}
       {(run.screen === 'over' || run.screen === 'won') && !battleEnding && (
-        <EndView run={run} stats={stats} onNew={() => startNew(run.mode ?? 'story')} onTitle={() => setPlaying(false)} />
+        <EndView run={run} stats={stats} onNew={(chapter) => startNew(run.mode ?? 'story', chapter)} onTitle={() => setPlaying(false)} />
       )}
-      {setup && <RunSetup mode={setup} stats={stats} replaces={false} onStart={beginRun} onClose={() => setSetup(null)} />}
+      {setup && <RunSetup mode={setup} stats={stats} first={setupAt} replaces={false} onStart={beginRun} onClose={() => setSetup(null)} />}
       {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
       <div className="ld-toasts" aria-live="polite">
         {toasts.map((t) => (
@@ -587,7 +591,7 @@ function Tags({ run, left, fighting, onDeck, onMenu }: { run: Run; left?: number
   );
 }
 
-/** A room: its own corner of the sewer behind, and what you can do there in front. */
+/** A room: its own picture behind, and what you can do there in front. */
 function RoomFrame({ art, title, sub, guest, beru = true, children }: { art: RoomArt; title: string; sub?: ReactNode; guest?: string; beru?: boolean; children: ReactNode }) {
   const src = ROOMS[art];
   return (
@@ -619,8 +623,9 @@ function RoomFrame({ art, title, sub, guest, beru = true, children }: { art: Roo
 
 function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
   const legend = goalsDone(stats).has('spice10');
+  const chapter = CHAPTERS[chaptersOpen(stats) - 1];
   return (
-    <div className="ld ld-lantern ld-title">
+    <div className={`ld ld-lantern ld-title ld-ch-${chapter.id}`}>
       <div className="ld-sewer" aria-hidden="true" />
       <nav className="ld-tags" aria-label="More">
         <button type="button" className="ld-tag" onClick={onGoals}>
@@ -644,9 +649,9 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, o
           <Fighter id="beru" label="Beru the baby sun bear" />
         </span>
       </div>
-      <div className="ld-ent ld-enemy ld-boss" style={fighterBox('hollow-king')}>
+      <div className="ld-ent ld-enemy ld-boss" style={fighterBox(chapter.boss)}>
         <span className="ld-ent-btn">
-          <Fighter id="hollow-king" label="The Rat King, holding the town’s honey" />
+          <Fighter id={chapter.boss} label={enemyById(chapter.boss).name} />
         </span>
       </div>
       <h2 className="ld-logo">
@@ -658,13 +663,13 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, o
         )}
       </h2>
       <div className="ld-title-dock">
-        {!run && <p>Play poker hands down twelve floors of sewer and win back the town’s honey from the Rat King.</p>}
+        {!run && <p>The rat army stole Beru’s honey! Play poker hands to follow the trail, and find the way home again.</p>}
         <div className="ld-title-btns">
           {run && (
             <button type="button" className="ld-btn ld-pri" onClick={onContinue}>
               Continue
               <small>
-                {isEndless(run) ? `Endless, depth ${depthOf(run) + 1}, floor ${floorOf(run) || 1}` : `Floor ${floorOf(run) || 1}`}
+                {isEndless(run) ? `Endless, depth ${depthOf(run) + 1}, floor ${floorOf(run) || 1}` : `Chapter ${CHAPTERS.indexOf(chapterOf(run)) + 1}, floor ${floorOf(run) || 1}`}
                 {spiceOf(run) ? `, spice ${spiceOf(run)}` : ''}
               </small>
             </button>
@@ -695,12 +700,14 @@ const NODE_NAMES: Record<string, string> = {
   camp: 'Nap spot',
   shop: 'Peddler',
   treasure: 'Honey pot',
-  boss: 'The Rat King',
+  boss: 'Boss',
 };
 
-/** The sewer from the side: copper pipes between the rooms, floor 1 at the top and the Rat King at the bottom.
+/** The chapter's map: paths between the rooms, floor 1 at the top and the boss at the bottom.
  *  The way you came runs with honey. */
 function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) {
+  const chapter = chapterOf(run);
+  const nameOf = (type: string) => (type === 'boss' ? enemyById(chapter.boss).name : NODE_NAMES[type]);
   const roomy = useMedia('(min-width: 800px) and (orientation: landscape)');
   const [X0, COL, ROW, R] = roomy ? [96, 164, 96, 28] : [68, 92, 82, 24];
   const W = roomy ? 660 : 400;
@@ -739,7 +746,7 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
     <section className="ld-map-screen">
       <div className="ld-pipe-top" aria-hidden="true" />
       <div className="ld-map" ref={wrap}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Sewer map">
+        <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Map of ${chapter.name}`}>
           {Array.from({ length: FLOORS }, (_, i) => i + 1).map((f) => (
             <text key={f} className={`ld-floor-no${f === curFloor ? ' here' : ''}`} x={roomy ? 26 : 16} y={(f - 1) * ROW + 58} textAnchor="middle" aria-hidden="true">
               {f}
@@ -761,8 +768,8 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
             const far = !visited && !open && n.floor > nextFloor;
             const boss = n.type === 'boss';
             const r = boss ? R * 1.5 : R;
-            const label = `${NODE_NAMES[n.type]}, floor ${n.floor}${isHere ? ', you are here' : visited ? ', visited' : open ? ', open' : ''}`;
-            const face = isHere ? 'beru' : boss ? 'hollow-king' : null;
+            const label = `${nameOf(n.type)}, floor ${n.floor}${isHere ? ', you are here' : visited ? ', visited' : open ? ', open' : ''}`;
+            const face = isHere ? 'beru' : boss ? chapter.boss : null;
             return (
               <g
                 key={n.id}
@@ -774,7 +781,7 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
                 onClick={open ? () => onEnter(n.id) : undefined}
                 onKeyDown={open ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onEnter(n.id)) : undefined}
               >
-                <title>{NODE_NAMES[n.type]}</title>
+                <title>{nameOf(n.type)}</title>
                 {open && <circle r={r + 11} className="ld-halo" />}
                 <circle r={r} className="ld-dot" />
                 <circle r={r - 4.5} className="ld-stitch" />
@@ -791,8 +798,8 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
         </svg>
       </div>
       <div className="ld-map-head">
-        <h2>Choose your path</h2>
-        <p>{run.path.length ? 'Tap a glowing room to go deeper.' : 'Tap a glowing room on the first floor to begin.'}</p>
+        <h2>{chapter.name}</h2>
+        <p>{run.path.length ? 'Tap a glowing room to go on.' : 'Tap a glowing room on the first floor to begin.'}</p>
       </div>
       <div className="ld-legend">
         {Object.entries(NODE_NAMES).map(([k, v]) => (
@@ -800,7 +807,7 @@ function MapView({ run, onEnter }: { run: Run; onEnter: (id: number) => void }) 
             <i>
               <Icon name={k} size={15} />
             </i>
-            {k === 'boss' ? 'Boss' : v}
+            {v}
           </span>
         ))}
       </div>
@@ -1638,6 +1645,8 @@ const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare'];
 const TIER_ORDER: EnemyTier[] = ['easy', 'normal', 'elite', 'boss'];
 const TIER_NAME: Record<EnemyTier, string> = { easy: 'Early', normal: 'Deeper', elite: 'Elite', boss: 'Boss' };
 
+const PLACE: Record<ChapterId, string> = { city: 'City', sewer: 'Sewer', sea: 'Sea', island: 'Island', mangrove: 'Mangrove' };
+
 type GalTab = 'cards' | 'mods' | 'relics' | 'enemies' | 'hands';
 const GAL_TABS: [GalTab, string][] = [
   ['cards', 'Cards'],
@@ -1685,6 +1694,7 @@ function Gallery({ run, stats, onClose }: { run: Run | null; stats: Stats; onClo
   const [rarity, setRarity] = useState<'all' | 'owned' | Rarity>('all');
   const [relicSort, setRelicSort] = useState<'rarity' | 'az'>('rarity');
   const [tier, setTier] = useState<'all' | EnemyTier>('all');
+  const [place, setPlace] = useState<'all' | ChapterId>('all');
   const [enemySort, setEnemySort] = useState<'depth' | 'hp' | 'az'>('depth');
   const [handSort, setHandSort] = useState<'best' | 'base' | 'mult'>('best');
 
@@ -1755,7 +1765,7 @@ function Gallery({ run, stats, onClose }: { run: Run | null; stats: Stats; onClo
       </div>
     ) : null;
   } else if (tab === 'enemies') {
-    const list = ENEMIES.filter((e) => (tier === 'all' || e.tier === tier) && match(e.name, e.text, TIER_NAME[e.tier])).sort(
+    const list = ENEMIES.filter((e) => (tier === 'all' || e.tier === tier) && (place === 'all' || e.event || (e.chapter ?? 'sewer') === place) && match(e.name, e.text, TIER_NAME[e.tier])).sort(
       (a, b) => (enemySort === 'depth' ? TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) : enemySort === 'hp' ? b.hp - a.hp : 0) || a.name.localeCompare(b.name),
     );
     count = list.length;
@@ -1846,6 +1856,7 @@ function Gallery({ run, stats, onClose }: { run: Run | null; stats: Stats; onClo
         />
       )}
       {tab === 'enemies' && <Chips label="Type" value={tier} onChange={setTier} options={[['all', 'All'], ...TIER_ORDER.map((t) => [t, TIER_NAME[t]] as [EnemyTier, string])]} />}
+      {tab === 'enemies' && <Chips label="Chapter" value={place} onChange={setPlace} options={[['all', 'Everywhere'], ...CHAPTERS.map((c) => [c.id, PLACE[c.id]] as [ChapterId, string])]} />}
       <p className="ld-gal-count mono" aria-live="polite">
         {count} shown
       </p>
@@ -1921,7 +1932,7 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
   return (
     <RoomFrame
       art="reward"
-      title={rw.nextDepth ? 'The Rat King runs off' : 'You win!'}
+      title={rw.nextDepth ? chapterOf(run).wonTitle : 'You win!'}
       sub={
         <>
           <span className="ld-gain gold">
@@ -1932,7 +1943,7 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
               <Icon name="heart" size={16} />+{rw.maxHp} max HP
             </span>
           )}
-          {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
+          {rw.nextDepth && ` The journey goes on somewhere new: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
         </>
       }
     >
@@ -1996,7 +2007,7 @@ const Price = ({ n, label }: { n: number; label: string }) => (
 function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => void }) {
   const s = run.shop!;
   return (
-    <RoomFrame art="shop" title="Raccoon Peddler" guest="raccoon" beru={false} sub={<>“Shiny things, fresh from the drains. Everything’s for sale.”</>}>
+    <RoomFrame art="shop" title="Raccoon Peddler" guest="raccoon" beru={false} sub={<>“Shiny things, fresh off the road. Everything’s for sale.”</>}>
       <h3>Cards</h3>
       <div className="ld-picks">
         {s.items.map((it, i) =>
@@ -2084,7 +2095,7 @@ function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () =
   const need = c.done ? 0 : kingCards(run);
   const togglePick = (id: number) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < need ? [...picked, id] : picked);
   return (
-    <RoomFrame art="camp" title="Nap spot" guest={king?.id} sub={king ? `${king.text} Choose one.` : 'A dry, warm corner by a boiler pipe. Choose one.'}>
+    <RoomFrame art="camp" title="Nap spot" guest={king?.id} sub={king ? `${king.text} Choose one.` : 'A dry, warm corner, just right for a small bear. Choose one.'}>
       {!c.done ? (
         <div className="ld-choices">
           <button type="button" className="ld-choice" onClick={() => act(rest)} disabled={run.hp >= run.max}>
@@ -2202,13 +2213,36 @@ function TreasureView({ run, act }: { run: Run; act: Act }) {
 
 /* ---------- run setup and goals ---------- */
 
-/** Pick a backpack and a spice level before a run. Shown once anything is unlocked. */
-function RunSetup({ mode, stats, replaces, onStart, onClose }: { mode: Mode; stats: Stats; replaces: boolean; onStart: (mode: Mode, spice: number, pack: string) => void; onClose: () => void }) {
+/** Pick a chapter, a backpack and a spice level before a run. Shown once anything is unlocked. */
+function RunSetup({ mode, stats, first, replaces, onStart, onClose }: { mode: Mode; stats: Stats; first?: ChapterId; replaces: boolean; onStart: (mode: Mode, spice: number, pack: string, chapter: ChapterId) => void; onClose: () => void }) {
   const top = spiceUnlocked(stats);
   const [spice, setSpice] = useState(() => Math.min(stats.last?.spice ?? top, top));
   const [pack, setPack] = useState(() => (stats.last && backpackOpen(stats, stats.last.pack) ? stats.last.pack : 'classic'));
+  // The newest chapter until all are open, then the one played last.
+  const open = chaptersOpen(stats);
+  const [chapter, setChapter] = useState<ChapterId>(() => first ?? (open === CHAPTERS.length && stats.last?.chapter ? stats.last.chapter : CHAPTERS[open - 1].id));
   return (
     <Modal title={mode === 'endless' ? 'New endless run' : 'New run'} onClose={onClose}>
+      {mode === 'endless' ? (
+        <p className="ld-muted">Every depth is a chapter picked at random, and each one is harder than the last.</p>
+      ) : (
+        <>
+          <h3 className="ld-setup-h">Chapter</h3>
+          <div className="ld-packs" role="radiogroup" aria-label="Chapter">
+            {CHAPTERS.map((c, i) => (
+              <button key={c.id} type="button" role="radio" aria-checked={chapter === c.id} className="ld-pack ld-chapter" disabled={i >= open} onClick={() => setChapter(c.id)}>
+                {i < open ? <img src={artOf(c.boss)} alt="" width={52} height={52} draggable={false} /> : <Icon name="lock" size={20} />}
+                <span>
+                  <b>
+                    {i + 1}. {c.name}
+                  </b>
+                  <span className="ld-muted">{i < open ? c.text : `${c.place}. Beat the boss of chapter ${i} to open it.`}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <h3 className="ld-setup-h">Backpack</h3>
       <div className="ld-packs" role="radiogroup" aria-label="Backpack">
         {BACKPACKS.map((b) => {
@@ -2252,7 +2286,7 @@ function RunSetup({ mode, stats, replaces, onStart, onClose }: { mode: Mode; sta
                 <li key={lv} className={lv <= spice ? 'on' : lv > top ? 'locked' : ''}>
                   <span className="mono">{lv}</span>
                   <span>
-                    <b>{l.name}.</b> {lv > top ? `Beat the Rat King on spice ${top} to unlock.` : l.text}
+                    <b>{l.name}.</b> {lv > top ? `Beat any boss on spice ${top} to unlock.` : l.text}
                   </span>
                 </li>
               );
@@ -2261,11 +2295,11 @@ function RunSetup({ mode, stats, replaces, onStart, onClose }: { mode: Mode; sta
           <p className="ld-note">Every level adds its rule on top of the ones below it.{lv10(top)}</p>
         </>
       ) : (
-        <p className="ld-muted">Beat the Rat King to unlock spice levels: harder runs, one step at a time.</p>
+        <p className="ld-muted">Beat any boss to unlock spice levels: harder runs, one step at a time.</p>
       )}
       {replaces && <p className="ld-note">Starting a new run replaces the saved one.</p>}
       <div className="ld-row">
-        <button type="button" className="ld-btn ld-pri" onClick={() => onStart(mode, spice, pack)}>
+        <button type="button" className="ld-btn ld-pri" onClick={() => onStart(mode, spice, pack, chapter)}>
           Start{spice ? ` on spice ${spice}` : ''}
         </button>
         <button type="button" className="ld-btn" onClick={onClose}>
@@ -2330,30 +2364,32 @@ function GoalsPanel({ stats, onClose }: { stats: Stats; onClose: () => void }) {
       <h3 className="ld-setup-h">Spice ladder</h3>
       <p className="ld-muted">
         {top === 0
-          ? 'Beat the Rat King to unlock spice 1. Each win on your hottest level unlocks the next, up to spice 10.'
+          ? 'Beat any boss to unlock spice 1. Each win on your hottest level unlocks the next, up to spice 10.'
           : `Spice ${top} of ${MAX_SPICE} unlocked${(stats.bestSpice ?? -1) >= 0 ? `, hottest win on spice ${stats.bestSpice}` : ''}. Pick a level when you start a run.`}
       </p>
     </Modal>
   );
 }
 
-function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew: () => void; onTitle: () => void }) {
+function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew: (chapter: ChapterId) => void; onTitle: () => void }) {
   const won = run.screen === 'won';
   const done = run.goals ?? [];
+  const chapter = chapterOf(run);
+  const next = won ? CHAPTERS[CHAPTERS.indexOf(chapter) + 1] : undefined;
   const spice = spiceOf(run);
-  // Beating the Rat King on the highest unlocked level opens the next one.
+  // Beating a boss on the highest unlocked level opens the next one.
   const nextSpice = won && spice + 1 === spiceUnlocked(stats) ? spice + 1 : 0;
   return (
     <RoomFrame
       art={won ? 'won' : 'over'}
       beru={won}
-      title={won ? 'The Rat King runs off' : 'Time for a long nap'}
+      title={won ? chapter.wonTitle : 'Time for a long nap'}
       sub={
         won
-          ? 'The Rat King drops his crown and scurries off down a drain. You carry the town’s honey back up into the light, and you get the first spoonful.'
+          ? chapter.won
           : isEndless(run)
             ? `The endless run ends at ${endlessLabel(totalFloor(run))}: ${totalFloor(run)} floors down.`
-            : `The run ends on floor ${floorOf(run)}. The next run starts from the top with a fresh deck.`
+            : `The run ends on floor ${floorOf(run)}. The next run starts from floor 1 with a fresh deck.`
       }
     >
       <dl className="ld-summary">
@@ -2400,8 +2436,8 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
         </div>
       )}
       <div className="ld-row">
-        <button type="button" className="ld-btn ld-pri" onClick={onNew}>
-          New run
+        <button type="button" className="ld-btn ld-pri" onClick={() => onNew(next?.id ?? chapter.id)}>
+          {next ? 'Next chapter' : 'New run'}
         </button>
         <button type="button" className="ld-btn" onClick={onTitle}>
           Title screen

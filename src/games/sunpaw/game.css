@@ -832,12 +832,14 @@ button.ld-tag:active {
   min-height: 54px;
 }
 .ld-room::before {
-  /* the dark the text stands on, moving with it as it scrolls over the picture */
+  /* The dark the text stands on, moving with it as it scrolls over the picture. It reaches
+     past the room's sides as a border image, because that never adds to what can be scrolled:
+     a box that wide would let the room slide sideways, and far past its end. */
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -22px -50vw -100vh;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--lan-night) 80%, transparent) 44px, var(--lan-night) 150px);
+  inset: -22px 0 0;
+  border-image: linear-gradient(transparent, color-mix(in srgb, var(--lan-night) 80%, transparent) 44px, var(--lan-night) 150px) 0 fill / 0 / 0 50vw;
 }
 .ld-room-title {
   color: var(--lan-glow);
@@ -1749,6 +1751,7 @@ button.ld-tag:active {
 /* ---------- settings ---------- */
 .ld-sound {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* lets the sliders shrink on narrow phones */
   gap: 4px;
   padding-bottom: 8px;
 }

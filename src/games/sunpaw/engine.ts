@@ -81,7 +81,7 @@ export interface Battle {
   playedThisFight: number;
   elite: boolean;
   boss: boolean;
-  /** The Sewer Wraith's fight: elite gold and max HP, but no card or relic. */
+  /** The Lonely Wraith's fight: elite gold and max HP, but no card or relic. */
   wraith?: boolean;
 }
 
@@ -91,7 +91,7 @@ export interface Reward {
   cardTaken: boolean;
   relic: string | null;
   relicTaken: boolean;
-  /** Max HP gained (the Sewer Wraith). */
+  /** Max HP gained (the Lonely Wraith). */
   maxHp?: number;
   /** Endless: the Hollow King fell, so leaving goes down into the next dungeon. */
   nextDepth?: boolean;
@@ -900,7 +900,7 @@ export function endTurn(run: Run): Fx[] {
   return fx;
 }
 
-/** Max HP for beating the Sewer Wraith. */
+/** Max HP for beating the Lonely Wraith. */
 const WRAITH_HP = 5;
 
 function winBattle(run: Run) {
@@ -1421,7 +1421,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'witch',
-    name: 'Drain Witch',
+    name: 'Mouse Witch',
     text: 'A little mouse stirs a bubbling pot. “Three strong cards for the brew, dear, and I’ll put some heart in your small ones.”',
     guest: 'witch',
     options: [
@@ -1443,8 +1443,8 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'wraith',
-    name: 'Sewer Wraith',
-    text: 'The lamps go out. Something pale floats up from the drain and says “Boo”, rather loudly.',
+    name: 'Lonely Wraith',
+    text: 'It goes dark all of a sudden. Something pale floats up and says “Boo”, rather loudly.',
     guest: 'sewer-wraith',
     // As tough as an elite, so not before elites appear; and one curse at a time.
     when: (r) => (depthOf(r) > 0 || floorOf(r) >= 4) && !isCursed(r),

@@ -6,13 +6,17 @@
 import {
   ENEMIES,
   HANDS,
+  KINGS,
+  KING_CARDS,
   RELICS,
   enemyById,
+  kingById,
   relicById,
   type RelicDef,
   MAX_SPICE,
   type HandName,
   type Intent,
+  type KingId,
   type Mod,
   type Rarity,
   type Suit,
@@ -31,6 +35,8 @@ export interface Card {
   /** Permanent bonus added to the base when it scores (from sharpening). */
   bonus: number;
   mod?: Mod;
+  /** Times a Heart card can still raise max HP. */
+  uses?: number;
 }
 
 export type NodeType = 'fight' | 'elite' | 'event' | 'camp' | 'shop' | 'treasure' | 'boss';
@@ -75,6 +81,8 @@ export interface Battle {
   playedThisFight: number;
   elite: boolean;
   boss: boolean;
+  /** The Sewer Wraith's fight: elite gold and max HP, but no card or relic. */
+  wraith?: boolean;
 }
 
 export interface Reward {
@@ -83,6 +91,8 @@ export interface Reward {
   cardTaken: boolean;
   relic: string | null;
   relicTaken: boolean;
+  /** Max HP gained (the Sewer Wraith). */
+  maxHp?: number;
   /** Endless: the Hollow King fell, so leaving goes down into the next dungeon. */
   nextDepth?: boolean;
 }
@@ -132,7 +142,15 @@ export interface Run {
     gains?: Gain[];
   };
   treasure?: { relic: string | null; taken: boolean };
-  camp?: { done: string | null; healed?: number; card?: Card };
+  camp?: {
+    done: string | null;
+    healed?: number;
+    card?: Card;
+    /** A king is napping here too (data.ts KINGS). */
+    king?: KingId;
+    /** The cards a king enhanced. */
+    cards?: Card[];
+  };
   /** Newest first. Older saves hold plain strings. */
   log: (string | LogEntry)[];
   fights: number;
@@ -153,6 +171,8 @@ export interface Run {
   goals?: string[];
   /** Event ids already met this run, so they don't repeat until all have been seen. */
   seenEvents?: string[];
+  /** Nap spot kings already met this run, endless included: each turns up once. */
+  seenKings?: KingId[];
 }
 
 export const FLOORS = 12;
@@ -188,7 +208,7 @@ export const spiceOf = (run: Run) => run.spice ?? 0;
 const spicy = (run: Run, n: number) => spiceOf(run) >= n;
 
 /** Relics that can turn up in this run: unlockable ones only once unlocked. */
-const inPool = (run: Run, r: RelicDef) => !r.unlock || (run.extras ?? []).includes(r.id);
+const inPool = (run: Run, r: RelicDef) => !r.gift && (!r.unlock || (run.extras ?? []).includes(r.id));
 
 export interface RunOptions {
   spice?: number;
@@ -324,6 +344,7 @@ export function enterNode(run: Run, id: number) {
   const node = run.map[id];
   run.best = Math.max(run.best, depthOf(run) * FLOORS + node.floor);
   run.reward = run.shop = run.event = run.treasure = run.camp = undefined;
+  if (node.type === 'elite' || node.type === 'boss') liftCurse(run);
   switch (node.type) {
     case 'fight': {
       const pool = ENEMIES.filter((e) => (node.floor <= 3 ? e.tier === 'easy' : e.tier === 'easy' || e.tier === 'normal') && node.floor >= (e.from ?? 0));
@@ -331,13 +352,13 @@ export function enterNode(run: Run, id: number) {
       break;
     }
     case 'elite':
-      startBattle(run, pick(run, ENEMIES.filter((e) => e.tier === 'elite' && node.floor >= (e.from ?? 0))).id);
+      startBattle(run, pick(run, ENEMIES.filter((e) => e.tier === 'elite' && !e.event && node.floor >= (e.from ?? 0))).id);
       break;
     case 'boss':
       startBattle(run, 'hollow-king');
       break;
     case 'camp':
-      run.camp = { done: null };
+      run.camp = { done: null, king: rollKing(run) };
       run.screen = 'camp';
       break;
     case 'shop':
@@ -350,14 +371,64 @@ export function enterNode(run: Run, id: number) {
       break;
     case 'event': {
       const seen = run.seenEvents ?? [];
-      const fresh = EVENTS.filter((e) => !seen.includes(e.id));
-      const id = pick(run, fresh.length ? fresh : EVENTS).id;
+      const open = EVENTS.filter((e) => !e.when || e.when(run));
+      const fresh = open.filter((e) => !seen.includes(e.id));
+      const id = pick(run, fresh.length ? fresh : open).id;
       run.seenEvents = fresh.length ? [...seen, id] : [id];
       run.event = { id };
       run.screen = 'event';
       break;
     }
   }
+}
+
+/* ---------- the wraith's curse and the nap spot kings ---------- */
+
+/** Your own cards, without the curse's. */
+const own = (run: Run) => run.deck.filter((c) => c.s !== 'wraith');
+/** Your own cards that can still take an enhancement. */
+export const plainCards = (run: Run) => own(run).filter((c) => !c.mod);
+export const isCursed = (run: Run) => run.deck.some((c) => c.s === 'wraith');
+
+function curse(run: Run) {
+  const cards: Card[] = [];
+  for (let r = 1; r <= 10; r++) cards.push({ id: run.nextId++, s: 'wraith', r, bonus: 0 });
+  run.deck.push(...cards);
+}
+
+/** Beru finds courage before a big fight: the wraith cards leave the deck. */
+function liftCurse(run: Run) {
+  if (!isCursed(run)) return;
+  run.deck = own(run);
+  log(run, 'Beru feels brave: the wraith cards are gone');
+}
+
+/** How often a nap spot has a king in it, while there is one left to meet. */
+const KING_CHANCE = 0.5;
+
+function rollKing(run: Run): KingId | undefined {
+  const seen = run.seenKings ?? [];
+  const left = KINGS.filter((k) => !seen.includes(k.id));
+  if (!left.length || !plainCards(run).length || rand(run) >= KING_CHANCE) return undefined;
+  const id = pick(run, left).id;
+  run.seenKings = [...seen, id];
+  return id;
+}
+
+/** How many cards the king will enhance: 5, or every plain card if there are fewer. */
+export const kingCards = (run: Run) => Math.min(KING_CARDS, plainCards(run).length);
+
+/** Spend the nap spot on its king: he enhances the picked cards and gives his relic. */
+export function visitKing(run: Run, ids: number[]) {
+  const camp = run.camp;
+  if (!camp?.king || camp.done) return;
+  const king = kingById(camp.king);
+  const cards = plainCards(run).filter((c) => ids.includes(c.id));
+  if (cards.length !== kingCards(run)) return;
+  for (const c of cards) c.mod = king.mod;
+  takeRelic(run, king.relic);
+  camp.cards = cards.map((c) => ({ ...c }));
+  camp.done = 'king';
 }
 
 /* ---------- battle ---------- */
@@ -395,7 +466,8 @@ function startBattle(run: Run, enemyId: string) {
     turn: 0,
     playedThisTurn: 0,
     playedThisFight: 0,
-    elite: def.tier === 'elite',
+    elite: def.tier === 'elite' && !def.event,
+    wraith: def.event || undefined,
     boss: def.tier === 'boss',
   };
   run.screen = 'battle';
@@ -443,6 +515,14 @@ function startTurn(run: Run, first = false, fx: Fx[] = []) {
 
 /** How much of a Shield share becomes block. */
 export const SHIELD_RATE = 0.5;
+/** Quill Crown: bleed per scoring Thorn card, as a part of the hand's Blade damage. */
+const QUILL_RATE = 0.05;
+/** Heart cards: max HP each time one scores, and how many times it can. */
+const HEART_HP = 2;
+const HEART_USES = 2;
+/** Scale Mail: how much weaker enemy hits get per Iron card held, and at most, in percent. */
+const SCALE_PCT = 5;
+const SCALE_MAX = 25;
 
 export interface Score {
   name: HandName;
@@ -459,6 +539,8 @@ export interface Score {
   gold: number;
   bleed: number;
   draw: number;
+  /** Max HP from Heart cards. */
+  maxHp: number;
   /** How many scoring cards there were, and how many were Shields and Herbs. */
   cards: number;
   shields: number;
@@ -466,6 +548,9 @@ export interface Score {
   pierce: number;
   runes: number;
   herbs: number;
+  /** Wraith cards among them, and the part of the score they waste. */
+  wraiths: number;
+  wasted: number;
   baseParts: Part[];
   multParts: Part[];
   timesParts: Part[];
@@ -483,7 +568,7 @@ export function evaluate(cards: Card[]): { name: HandName; scoring: Card[] } | n
   for (const c of cards) byRank.set(c.r, [...(byRank.get(c.r) ?? []), c]);
   const groups = [...byRank.values()].sort((a, b) => b.length - a.length || b[0].r - a[0].r);
   const five = cards.length === 5;
-  const flush = five && (['blade', 'shield', 'herb', 'rune'] as Suit[]).some((s) => cards.every((c) => c.s === s || c.mod === 'wild'));
+  const flush = five && (['blade', 'shield', 'herb', 'rune', 'wraith'] as Suit[]).some((s) => cards.every((c) => c.s === s || c.mod === 'wild'));
   const rs = cards.map((c) => c.r).sort((a, b) => a - b);
   const straight = five && groups.length === 5 && rs[4] - rs[0] === 4;
   const [g0, g1] = groups;
@@ -513,12 +598,17 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   let bleed = 0;
   let draw = 0;
   let blades = 0;
+  let thorns = 0;
+  let maxHp = 0;
   const add = (list: Part[], v: number, label: string) => {
     const same = list.find((x) => x.label === label && label !== '');
     if (same) same.v += v;
     else list.push({ v, label });
   };
   for (const c of ev.scoring) {
+    // The curse's cards only help to make the hand.
+    if (c.s === 'wraith') continue;
+    if (c.mod === 'heart') maxHp += HEART_HP;
     const reps = c.mod === 'echo' ? 2 : 1;
     for (let i = 0; i < reps; i++) {
       baseParts.push({ v: c.r, label: '' });
@@ -531,7 +621,7 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
       if (c.mod === 'ember') add(baseParts, 6, 'Ember');
       if (c.mod === 'glass') timesParts.push({ v: 2, label: 'Bubble' });
       if (c.mod === 'gilded') gold += 3;
-      if (c.mod === 'thorn') bleed += has(run, 'bee-friend') ? 5 : 3;
+      if (c.mod === 'thorn') thorns++, (bleed += has(run, 'bee-friend') ? 5 : 3);
       if (c.mod === 'moon') draw += 1;
     }
   }
@@ -544,7 +634,7 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   if (has(run, 'straight-arrow') && (n === 'Straight' || n === 'Straight flush')) baseParts.push({ v: 12, label: 'Shooting Star' });
   if (has(run, 'rubber-duck') && (n === 'Pair' || n === 'Three of a kind')) baseParts.push({ v: 8, label: 'Rubber Duck' });
   if (runes && has(run, 'paper-boat')) multParts.push({ v: runes, label: 'Paper Boat' });
-  const suits = new Set(ev.scoring.map((c) => c.s)).size;
+  const suits = new Set(ev.scoring.filter((c) => c.s !== 'wraith').map((c) => c.s)).size;
   if (has(run, 'patchwork')) multParts.push({ v: suits, label: 'Patchwork Quilt' });
   if (b && has(run, 'bone-dice') && b.playedThisTurn === 0) multParts.push({ v: 3, label: 'Morning Stretch' });
   const piggy = has(run, 'piggy-bank') ? Math.min(5, Math.floor(run.gold / 50)) : 0;
@@ -565,7 +655,15 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   const block = Math.round(shieldShare * SHIELD_RATE * (b && (b.frail ?? 0) > 0 ? 0.75 : 1));
   // Rune shares are spells: that part of the damage ignores enemy block.
   const pierce = Math.round((total * runes) / ev.scoring.length);
-  return { name: n, pierce, runes, scoring: ev.scoring.map((c) => c.id), base, mult, times, total, dmg: total - shieldShare, shieldShare, block, heal, gold, bleed, draw, cards: ev.scoring.length, shields, herbs: ev.scoring.filter((c) => c.s === 'herb').length, baseParts, multParts, timesParts };
+  const wraiths = ev.scoring.filter((c) => c.s === 'wraith').length;
+  // All Shields and Wraiths: the wraiths take what the Shields leave, so rounding never adds damage.
+  const wasted = Math.min(total - shieldShare - pierce, Math.round((total * wraiths) / ev.scoring.length));
+  // Quill Crown: Thorn cards add a slice of the Blades' share (not the Runes').
+  if (thorns && has(run, 'quill-crown')) {
+    const bladeShare = (total * ev.scoring.filter((c) => c.s === 'blade').length) / ev.scoring.length;
+    bleed += Math.round(thorns * QUILL_RATE * bladeShare);
+  }
+  return { name: n, wraiths, wasted, maxHp, pierce, runes, scoring: ev.scoring.map((c) => c.id), base, mult, times, total, dmg: total - shieldShare - wasted, shieldShare, block, heal, gold, bleed, draw, cards: ev.scoring.length, shields, herbs: ev.scoring.filter((c) => c.s === 'herb').length, baseParts, multParts, timesParts };
 }
 
 export interface Fx {
@@ -605,6 +703,18 @@ export function playHand(run: Run, ids: number[]): Fx[] {
     healed = Math.min(run.max - run.hp, sc.heal);
     run.hp += healed;
     if (healed) fx.push({ target: 'player', text: `+${healed}`, kind: 'heal' });
+  }
+  if (sc.maxHp) {
+    run.max += sc.maxHp;
+    run.hp += sc.maxHp;
+    fx.push({ target: 'player', text: `+${sc.maxHp} max HP`, kind: 'heal' });
+    // The hand holds copies of the deck's cards, so wear off both.
+    const worn = new Set(cards.filter((c) => c.mod === 'heart' && sc.scoring.includes(c.id)).map((c) => c.id));
+    for (const c of [...cards, ...run.deck]) {
+      if (!worn.has(c.id)) continue;
+      c.uses = (c.uses ?? 1) - 1;
+      if (c.uses <= 0) (c.mod = undefined), (c.uses = undefined);
+    }
   }
   run.gold += sc.gold;
   b.enemy.bleed += sc.bleed;
@@ -672,11 +782,18 @@ export const intentOf = (run: Run): Intent => {
   return def.moves[e.step % def.moves.length];
 };
 
+/** Scale Mail: how much weaker the enemy's hits would be if you ended the turn now, in percent. */
+export function scaleCut(run: Run) {
+  if (!run.battle || !has(run, 'scale-mail')) return 0;
+  return Math.min(SCALE_MAX, run.battle.hand.filter((c) => c.mod === 'iron').length * SCALE_PCT);
+}
+
 export function endTurn(run: Run): Fx[] {
   const b = run.battle!;
   const fx: Fx[] = [];
   if (run.screen !== 'battle') return fx;
   const iron = b.hand.filter((c) => c.mod === 'iron').length * 5;
+  const cut = scaleCut(run);
   if (iron) (b.blk += iron), fx.push({ target: 'player', text: `+${iron} block`, kind: 'blk' });
   if (has(run, 'hearth-stone') && run.hp < run.max) {
     const h = Math.min(3, run.max - run.hp);
@@ -731,7 +848,7 @@ export function endTurn(run: Run): Fx[] {
   };
   if (m.shred && !m.atk) shred();
   if (m.atk || m.pierce) {
-    const per = m.atk ? atkOf(m, e.str - (m.str ?? 0)) : 0;
+    const per = m.atk ? Math.ceil((atkOf(m, e.str - (m.str ?? 0)) * (100 - cut)) / 100) : 0;
     const hits = m.atk ? (m.hits ?? 1) : 0;
     let taken = 0;
     for (let i = 0; i < hits; i++) {
@@ -755,7 +872,7 @@ export function endTurn(run: Run): Fx[] {
       fx.push({ target: 'enemy', text: `+${leeched}`, kind: 'heal' });
     }
     const total = per * hits + (m.pierce ?? 0);
-    const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `pierce ${m.pierce}` : '', shredded ? `shreds your last ${shredded} block` : ''].filter(Boolean);
+    const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `pierce ${m.pierce}` : '', shredded ? `shreds your last ${shredded} block` : '', cut && per ? `${cut}% off from Scale Mail` : ''].filter(Boolean);
     log(run, `${def.name} attacks`, { kind: 'enemy', sub: `${bits.join(', ')}${taken === total ? '' : taken ? `, ${total - taken} blocked` : ', all blocked'}${leeched ? `, heals ${leeched}` : ''}`, dmg: taken });
   }
   const other: string[] = [];
@@ -783,6 +900,9 @@ export function endTurn(run: Run): Fx[] {
   return fx;
 }
 
+/** Max HP for beating the Sewer Wraith. */
+const WRAITH_HP = 5;
+
 function winBattle(run: Run) {
   const b = run.battle!;
   const def = enemyById(b.enemy.id);
@@ -799,8 +919,15 @@ function winBattle(run: Run) {
   }
   const back = b.enemy.stolen ?? 0;
   if (back) log(run, `You get your ${back} gold back`);
-  const gold = Math.round(((b.boss ? 90 : b.elite ? 40 : 18) + randInt(run, 10)) * (1 + 0.25 * depthOf(run)) * (spicy(run, 2) ? 0.75 : 1)) + (has(run, 'lucky-coin') ? 8 : 0) + back;
+  const gold = Math.round(((b.boss ? 90 : b.elite || b.wraith ? 40 : 18) + randInt(run, 10)) * (1 + 0.25 * depthOf(run)) * (spicy(run, 2) ? 0.75 : 1)) + (has(run, 'lucky-coin') ? 8 : 0) + back;
   run.gold += gold;
+  if (b.wraith) {
+    run.max += WRAITH_HP;
+    run.hp += WRAITH_HP;
+    run.reward = { gold, maxHp: WRAITH_HP, cards: [], cardTaken: true, relic: null, relicTaken: false };
+    run.screen = 'reward';
+    return;
+  }
   run.reward = {
     gold,
     cards: (spicy(run, 8) ? [0, 1] : [0, 1, 2]).map(() => randomCard(run, b.boss || b.elite ? 0.8 : 0.45)),
@@ -945,6 +1072,10 @@ export interface EventDef {
   id: string;
   name: string;
   text: string;
+  /** Sprite of whoever is here, shown in the room. */
+  guest?: string;
+  /** Only turns up while this holds. */
+  when?: (run: Run) => boolean;
   options: { label: string; can?: (run: Run) => boolean; run: (run: Run) => string }[];
 }
 
@@ -992,7 +1123,7 @@ export const EVENTS: EventDef[] = [
         can: (r) => r.hp > 8,
         run: (r) => {
           r.hp -= 8;
-          const picked = shuffle(r, r.deck.slice()).slice(0, 2);
+          const picked = shuffle(r, own(r)).slice(0, 2);
           picked.forEach((c) => (c.bonus += 4));
           note(r, { cards: picked, gains: [{ kind: 'hp', v: -8 }] });
           return 'Ouch, splinters. Two cards are sharper (+4 each):';
@@ -1053,7 +1184,7 @@ export const EVENTS: EventDef[] = [
       {
         label: 'Give a random card a random mod',
         run: (r) => {
-          const plain = r.deck.filter((c) => !c.mod);
+          const plain = plainCards(r);
           if (!plain.length) return 'Every card already carries a mark.';
           const c = pick(r, plain);
           c.mod = pick(r, MOD_LIST);
@@ -1126,7 +1257,7 @@ export const EVENTS: EventDef[] = [
     options: [
       {
         label: 'Give away your 2 lowest plain cards',
-        can: (r) => r.deck.filter((c) => !c.mod).length >= 2 && r.deck.length > 10,
+        can: (r) => plainCards(r).length >= 2 && r.deck.length > 10,
         run: (r) => {
           const out = lowest(r, 2);
           const ids = out.map((c) => c.id);
@@ -1152,10 +1283,10 @@ export const EVENTS: EventDef[] = [
     options: [
       {
         label: 'Tip 20 gold: a random card gets Echo',
-        can: (r) => r.gold >= 20 && r.deck.some((c) => !c.mod),
+        can: (r) => r.gold >= 20 && plainCards(r).length > 0,
         run: (r) => {
           r.gold -= 20;
-          const c = pick(r, r.deck.filter((d) => !d.mod));
+          const c = pick(r, plainCards(r));
           c.mod = 'echo';
           note(r, { cards: [c], gains: [{ kind: 'gold', v: -20 }] });
           return 'The tune sticks to one of your cards:';
@@ -1288,11 +1419,61 @@ export const EVENTS: EventDef[] = [
       },
     ],
   },
+  {
+    id: 'witch',
+    name: 'Drain Witch',
+    text: 'A little mouse stirs a bubbling pot. “Three strong cards for the brew, dear, and I’ll put some heart in your small ones.”',
+    guest: 'witch',
+    options: [
+      {
+        label: 'Trade 3 random plain cards (8 to 10): your 5 lowest plain cards become Heart cards (+2 max HP when one scores, twice each)',
+        can: (r) => witchTakes(r).length >= 3 && plainCards(r).length >= 8,
+        run: (r) => {
+          const out = shuffle(r, witchTakes(r)).slice(0, 3);
+          r.deck = r.deck.filter((c) => !out.includes(c));
+          const cards = lowest(r, 5);
+          for (const c of cards) (c.mod = 'heart'), (c.uses = HEART_USES);
+          note(r, { cards });
+          const names = out.map((c) => `${c.r} of ${c.s[0].toUpperCase()}${c.s.slice(1)}`);
+          return `Into the pot go your ${names[0]}, ${names[1]} and ${names[2]}. These cards feel warm now:`;
+        },
+      },
+      { label: 'No thank you', run: () => 'She shrugs and tastes the soup.' },
+    ],
+  },
+  {
+    id: 'wraith',
+    name: 'Sewer Wraith',
+    text: 'The lamps go out. Something pale floats up from the drain and says “Boo”, rather loudly.',
+    guest: 'sewer-wraith',
+    // As tough as an elite, so not before elites appear; and one curse at a time.
+    when: (r) => (depthOf(r) > 0 || floorOf(r) >= 4) && !isCursed(r),
+    options: [
+      {
+        label: 'Stand and fight (as tough as an elite): win gold and +5 max HP',
+        run: (r) => {
+          startBattle(r, 'sewer-wraith');
+          return '';
+        },
+      },
+      {
+        label: 'Skip and flee: 10 Wraith cards haunt your deck until the next elite or boss',
+        run: (r) => {
+          curse(r);
+          note(r, { cards: r.deck.filter((c) => c.s === 'wraith').slice(0, 3) });
+          return 'You run, but the chill follows. Wraith cards 1 to 10 slip into your deck, starting with these:';
+        },
+      },
+    ],
+  },
 ];
+
+/** What the witch asks for: strong cards without a mark or sharpening. */
+const witchTakes = (r: Run) => plainCards(r).filter((c) => c.r > 7 && !c.bonus);
 
 /** The n lowest-ranked cards (plain ones only, unless any), ties broken at random. */
 function lowest(r: Run, n: number, any = false) {
-  return shuffle(r, r.deck.filter((c) => any || !c.mod))
+  return shuffle(r, any ? own(r) : plainCards(r))
     .sort((a, b) => a.r + a.bonus - (b.r + b.bonus))
     .slice(0, n);
 }

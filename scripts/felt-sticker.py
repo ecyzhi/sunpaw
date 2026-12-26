@@ -7,7 +7,8 @@ border that the other sprites have. Usage, from the repo root:
     pip install rembg onnxruntime pillow numpy
     python3 scripts/felt-sticker.py <folder of PNGs> <enemy-id>=<file.png> ...
 
-Writes src/games/sunpaw/art/sprites/<enemy-id>.webp. The renders for the second
+Writes src/games/sunpaw/art/sprites/<enemy-id>.webp and its fight mask in
+art/masks/; then run fighter-masks.py for the index. The renders for the second
 batch of enemies came from Z-Image Turbo in ComfyUI; the prompt and workflow are
 embedded in each PNG (kept on the art/enemy-candidates branch).
 """
@@ -19,6 +20,7 @@ from rembg import remove, new_session
 
 SRC = Path(sys.argv[1])
 OUT = Path('src/games/sunpaw/art/sprites')
+MASKS = Path('src/games/sunpaw/art/masks')
 picks = dict(a.split('=') for a in sys.argv[2:])
 sess = new_session('isnet-general-use')
 FILL = {'puddle-frog'}
@@ -94,4 +96,10 @@ for vid, f in picks.items():
         rgba[..., :3] = (rgba[..., :3] * (1 - w) + sm[..., :3] * w).astype(np.uint8)
         res = Image.fromarray(rgba)
     res.save(OUT / f'{vid}.webp', 'WEBP', quality=85, method=6)
+    # The cutout is also the best fight mask: it keeps cream and white felt that
+    # fighter-masks.py can't tell from the border. List the id in its CUTOUT to keep it.
+    tight = canvas.getchannel('A').filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1.8)).resize((384, 384), Image.LANCZOS)
+    m = Image.new('RGBA', tight.size, (255, 255, 255, 0))
+    m.putalpha(tight)
+    m.save(MASKS / f'{vid}.webp', lossless=True, quality=100, method=6)
     print(vid, f)

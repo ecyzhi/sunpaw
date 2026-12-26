@@ -879,7 +879,7 @@ function describeMove(m: Intent, str: number) {
   if (m.str) out.push(`gain ${m.str} strength`);
   if (m.heal) out.push(`heal ${m.heal}`);
   if (m.shred) out.push(m.atk ? 'shred the block you have left after the first hit' : 'shred all your block');
-  if (m.pierce) out.push(`deal ${m.pierce} that ignores your block`);
+  if (m.pierce) out.push(`pierce for ${m.pierce} (ignores your block)`);
   if (m.weak) out.push(`make you weak for ${m.weak} turns (score ×0.75)`);
   if (m.frail) out.push(`make you frail for ${m.frail} turns (25% less block)`);
   if (m.dim) out.push('dim your sight (draw 1 fewer card)');

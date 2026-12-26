@@ -755,7 +755,7 @@ export function endTurn(run: Run): Fx[] {
       fx.push({ target: 'enemy', text: `+${leeched}`, kind: 'heal' });
     }
     const total = per * hits + (m.pierce ?? 0);
-    const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `${m.pierce} through block` : '', shredded ? `shreds your last ${shredded} block` : ''].filter(Boolean);
+    const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `pierce ${m.pierce}` : '', shredded ? `shreds your last ${shredded} block` : ''].filter(Boolean);
     log(run, `${def.name} attacks`, { kind: 'enemy', sub: `${bits.join(', ')}${taken === total ? '' : taken ? `, ${total - taken} blocked` : ', all blocked'}${leeched ? `, heals ${leeched}` : ''}`, dmg: taken });
   }
   const other: string[] = [];

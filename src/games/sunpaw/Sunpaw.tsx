@@ -46,7 +46,7 @@ import {
 import { Icon, iconPath } from './icons';
 import { artOf, EnemySprite, Fighter, fighterBox, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
-import { RELIC_ART, ROOMS, UI, type RoomArt } from './ui-art';
+import { LOGO, RELIC_ART, ROOMS, UI, type RoomArt } from './ui-art';
 import { GOALS, backpackOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
 import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
 import '@fontsource/bagel-fat-one/latin-400.css';
@@ -612,23 +612,6 @@ function RoomFrame({ art, title, sub, guest, beru = true, children }: { art: Roo
 
 /* ---------- title ---------- */
 
-function SunPawMark() {
-  return (
-    <svg className="ld-logo-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M16 2v3M16 27v3M2 16h3M27 16h3M6 6l2 2M24 24l2 2M26 6l-2 2M8 24l-2 2" />
-      </g>
-      <g fill="currentColor">
-        <ellipse cx="16" cy="20" rx="6.2" ry="5" />
-        <ellipse cx="10" cy="13.5" rx="2.4" ry="3" />
-        <ellipse cx="15" cy="11.5" rx="2.4" ry="3.2" />
-        <ellipse cx="20" cy="12" rx="2.4" ry="3.2" />
-        <ellipse cx="23.2" cy="16" rx="2.2" ry="2.8" />
-      </g>
-    </svg>
-  );
-}
-
 function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
   const legend = goalsDone(stats).has('spice10');
   return (
@@ -662,8 +645,7 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, o
         </span>
       </div>
       <h2 className="ld-logo">
-        <SunPawMark />
-        Sunpaw
+        <img src={LOGO} alt="Sunpaw" width={800} height={778} draggable={false} />
         {legend && (
           <span className="ld-legend-badge" title="Sun bear legend: you beat spice 10">
             <Icon name="crown" size={30} title="Sun bear legend" />

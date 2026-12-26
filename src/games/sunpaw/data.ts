@@ -112,7 +112,7 @@ export interface Intent {
   heal?: number;
   /** Extra damage that ignores your block. */
   pierce?: number;
-  /** Removes all your block before it attacks. */
+  /** Removes the block you have left after its first hit (all of it if the move has no attack). */
   shred?: number;
   /** Your Shields give 25% less block for this many turns. */
   frail?: number;
@@ -157,7 +157,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'crow-bandit', name: 'Crow Bandit', hp: 800, tier: 'elite', text: 'Elite. Steals gold, grows sharp feathers and pecks through your block.', moves: [{ steal: 20, atk: 18 }, { atk: 9, hits: 4 }, { blk: 50, spikes: 4 }, { steal: 20, pierce: 14 }] },
   { id: 'honey-badger', name: 'Honey Badger', hp: 880, tier: 'elite', from: 7, text: 'Elite. Fearless, and every bite that lands patches it up.', moves: [{ atk: 24, leech: true }, { str: 3, blk: 50 }, { atk: 12, hits: 3 }, { shred: 1, atk: 40 }] },
   { id: 'toad-queen', name: 'Toad Queen', hp: 780, tier: 'elite', text: 'Elite. Sits on her lily throne and grows warts that sting.', moves: [{ blk: 60, heal: 40 }, { atk: 16, hits: 2, weak: 1 }, { atk: 44, spikes: 2 }] },
-  { id: 'hollow-king', name: 'The Rat King', hp: 1660, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 32 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
+  { id: 'hollow-king', name: 'The Rat King', hp: 1660, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 22, pierce: 10 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
 ];
 
 export const enemyById = (id: string) => ENEMIES.find((e) => e.id === id)!;

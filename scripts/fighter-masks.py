@@ -29,7 +29,16 @@ NO_CREAM = {'cave-bats', 'crow-bandit'}
 POCKETS = {'mire-troll'}
 # Their masks come straight from felt-sticker.py's cutout, because they have cream or
 # white felt at the edge. Kept as they are; only their place in the index is measured.
-CUTOUT = {'witch', 'sewer-wraith', 'porcupine-king', 'pangolin-king'}
+CUTOUT = {
+    'witch', 'sewer-wraith', 'porcupine-king', 'pangolin-king', 'acorn-squirrel', 'alley-cat',
+    'alley-pigeon', 'archer-fish', 'chameleon', 'cheeky-gull', 'fiddler-crab', 'glow-beetle',
+    'grey-heron', 'hammer-shark', 'hermit-crab', 'hornet-guards', 'hornet-queen', 'jelly-twins',
+    'jungle-boa', 'loud-parrot', 'masked-panther', 'monitor-lizard', 'monkey-chief', 'moray-eel',
+    'mosquito-trio', 'moss-golem', 'mudjaw', 'mudskipper', 'night-owl', 'nipper-crab', 'old-kraken',
+    'pirate-pelican', 'puffer-fish', 'rat-captain', 'rat-drummer', 'rat-scout', 'river-otter',
+    'sly-fox', 'snap-flower', 'snatchy-monkey', 'stone-idol', 'stray-kitten', 'sword-fish',
+    'wild-boar',
+}
 
 
 def drop_specks(fg, n):

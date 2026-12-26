@@ -1,4 +1,20 @@
 {
+  "acorn-squirrel": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "alley-cat": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "alley-pigeon": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "archer-fish": {
+    "head": 0.234,
+    "feet": 0.768
+  },
   "ash-hound": {
     "head": 0.081,
     "feet": 0.924
@@ -19,9 +35,37 @@
     "head": 0.188,
     "feet": 0.812
   },
+  "chameleon": {
+    "head": 0.125,
+    "feet": 0.875
+  },
+  "cheeky-gull": {
+    "head": 0.086,
+    "feet": 0.914
+  },
   "crow-bandit": {
     "head": 0.094,
     "feet": 0.906
+  },
+  "fiddler-crab": {
+    "head": 0.143,
+    "feet": 0.857
+  },
+  "glow-beetle": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "grey-heron": {
+    "head": 0.086,
+    "feet": 0.911
+  },
+  "hammer-shark": {
+    "head": 0.091,
+    "feet": 0.909
+  },
+  "hermit-crab": {
+    "head": 0.19,
+    "feet": 0.807
   },
   "hollow-king": {
     "head": 0.07,
@@ -31,9 +75,33 @@
     "head": 0.104,
     "feet": 0.911
   },
+  "hornet-guards": {
+    "head": 0.229,
+    "feet": 0.768
+  },
+  "hornet-queen": {
+    "head": 0.089,
+    "feet": 0.914
+  },
+  "jelly-twins": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "jungle-boa": {
+    "head": 0.086,
+    "feet": 0.914
+  },
   "lantern-moth": {
     "head": 0.221,
     "feet": 0.779
+  },
+  "loud-parrot": {
+    "head": 0.115,
+    "feet": 0.883
+  },
+  "masked-panther": {
+    "head": 0.086,
+    "feet": 0.914
   },
   "mire-troll": {
     "head": 0.138,
@@ -43,19 +111,63 @@
     "head": 0.073,
     "feet": 0.927
   },
+  "monitor-lizard": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "monkey-chief": {
+    "head": 0.089,
+    "feet": 0.914
+  },
+  "moray-eel": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "mosquito-trio": {
+    "head": 0.315,
+    "feet": 0.719
+  },
+  "moss-golem": {
+    "head": 0.086,
+    "feet": 0.914
+  },
   "mossy-skunk": {
     "head": 0.091,
     "feet": 0.911
   },
+  "mudjaw": {
+    "head": 0.255,
+    "feet": 0.742
+  },
+  "mudskipper": {
+    "head": 0.224,
+    "feet": 0.776
+  },
   "night-bats": {
     "head": 0.281,
     "feet": 0.719
+  },
+  "night-owl": {
+    "head": 0.188,
+    "feet": 0.812
+  },
+  "nipper-crab": {
+    "head": 0.172,
+    "feet": 0.826
+  },
+  "old-kraken": {
+    "head": 0.148,
+    "feet": 0.852
   },
   "old-tortoise": {
     "head": 0.096,
     "feet": 0.911
   },
   "pangolin-king": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "pirate-pelican": {
     "head": 0.086,
     "feet": 0.914
   },
@@ -71,9 +183,29 @@
     "head": 0.089,
     "feet": 0.911
   },
+  "puffer-fish": {
+    "head": 0.104,
+    "feet": 0.896
+  },
   "raccoon": {
     "head": 0.07,
     "feet": 0.93
+  },
+  "rat-captain": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "rat-drummer": {
+    "head": 0.086,
+    "feet": 0.911
+  },
+  "rat-scout": {
+    "head": 0.096,
+    "feet": 0.904
+  },
+  "river-otter": {
+    "head": 0.086,
+    "feet": 0.914
   },
   "rust-sentinel": {
     "head": 0.073,
@@ -83,6 +215,18 @@
     "head": 0.086,
     "feet": 0.914
   },
+  "sly-fox": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "snap-flower": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "snatchy-monkey": {
+    "head": 0.086,
+    "feet": 0.911
+  },
   "sneaky-pup": {
     "head": 0.091,
     "feet": 0.911
@@ -91,13 +235,29 @@
     "head": 0.099,
     "feet": 0.919
   },
+  "stone-idol": {
+    "head": 0.086,
+    "feet": 0.914
+  },
+  "stray-kitten": {
+    "head": 0.089,
+    "feet": 0.914
+  },
   "sunset-moth": {
     "head": 0.237,
     "feet": 0.763
   },
+  "sword-fish": {
+    "head": 0.201,
+    "feet": 0.797
+  },
   "toad-queen": {
     "head": 0.094,
     "feet": 0.911
+  },
+  "wild-boar": {
+    "head": 0.086,
+    "feet": 0.914
   },
   "witch": {
     "head": 0.089,

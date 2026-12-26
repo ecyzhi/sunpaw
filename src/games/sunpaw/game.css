@@ -579,11 +579,11 @@ button.ld-tag:active {
   stroke-width: 12;
 }
 .ld-pipe.body {
-  stroke: #83412a;
+  stroke: var(--path, #83412a);
   stroke-width: 8;
 }
 .ld-pipe.shine {
-  stroke: #c98563;
+  stroke: var(--path-lit, #c98563);
   stroke-width: 2;
   opacity: 0.7;
   translate: -1px -1.5px;
@@ -595,6 +595,11 @@ button.ld-tag:active {
   stroke: #ffcf9d;
   opacity: 1;
 }
+/* outside the sewer the map is on that chapter's own felt, and the pipes are its roots, ropes and vines */
+.ld-ch-city { --lan-wall: #2c3a1f; --path: #6b4a2c; --path-lit: #b98d5e; }
+.ld-ch-sea { --lan-wall: #14324f; --path: #7a6242; --path-lit: #cdb285; }
+.ld-ch-island { --lan-wall: #1d3f2a; --path: #4d6b2f; --path-lit: #9dc06a; }
+.ld-ch-mangrove { --lan-wall: #12403f; --path: #6a4636; --path-lit: #b58a72; }
 /* honey runs where you have been */
 .ld-pipe.done.body {
   stroke: #f0a12c;
@@ -1894,6 +1899,10 @@ button.ld-tag:active {
 }
 .ld-pack:disabled {
   opacity: 0.62;
+}
+.ld-chapter > img {
+  flex: none;
+  align-self: center;
 }
 .ld-spice-pick {
   display: flex;

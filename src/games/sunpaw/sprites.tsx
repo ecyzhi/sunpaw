@@ -14,7 +14,7 @@ const Sprite = ({ src, label }: { src: string; label: string }) => (
   <img className="ld-felt" src={src} alt={label} width={384} height={384} draggable={false} decoding="async" />
 );
 
-/** A character's picture on its own, for the sewer map. */
+/** A character's picture on its own, for the map. */
 export const artOf = (id: string) => ART[id];
 
 export function PlayerSprite() {
@@ -32,7 +32,7 @@ export function EnemySprite({ id, name }: { id: string; name: string }) {
 
 const MASK_FILES = import.meta.glob<string>('./art/masks/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
 const MASKS: Record<string, string> = Object.fromEntries(Object.entries(MASK_FILES).map(([path, url]) => [path.split('/').pop()!.replace('.webp', ''), url]));
-const FLYING = new Set(['cave-bats', 'night-bats', 'lantern-moth', 'sunset-moth', 'sewer-wraith']);
+const FLYING = new Set(['cave-bats', 'night-bats', 'lantern-moth', 'sunset-moth', 'sewer-wraith', 'jelly-twins', 'cheeky-gull', 'hornet-guards', 'mosquito-trio', 'sword-fish', 'archer-fish', 'puffer-fish', 'hammer-shark']);
 
 /** Where a character's head and feet are in its picture, so everyone stands on the same ground. */
 export function fighterBox(id: string) {

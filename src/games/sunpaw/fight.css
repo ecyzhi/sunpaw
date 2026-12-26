@@ -146,9 +146,9 @@
   }
 }
 @media (max-aspect-ratio: 13 / 25) {
-  /* The ground is further down in these two, so nothing scales them past the window's width:
+  /* The ground is further down in these three, so nothing scales them past the window's width:
      a bit wider leaves room to pan the lantern out from under the score. */
-  .ld.ld-lantern:is(.ld-ch-sea, .ld-ch-island) {
+  .ld.ld-lantern:is(.ld-ch-sea, .ld-ch-island, .ld-ch-mangrove) {
     --sh: max(calc(var(--foot) / var(--ground)), calc(115dvw / var(--ar)));
   }
   .ld.ld-lantern.ld-ch-city {
@@ -160,6 +160,13 @@
     --tunnel-x: 0.07;
     --glow-x: 36%;
     --glow-y: 34%;
+  }
+  .ld.ld-lantern.ld-ch-mangrove {
+    --ground: 0.73;
+    --pipe: 0.12;
+    --tunnel-x: 0.07;
+    --glow-x: 34%;
+    --glow-y: 33%;
   }
   .ld.ld-lantern.ld-ch-island {
     --ground: 0.72;

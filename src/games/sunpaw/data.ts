@@ -209,7 +209,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'hermit-crab', name: 'Hermit Crab', hp: 500, tier: 'normal', chapter: 'sea', text: 'Very shy, very stubborn, and its house comes too.', moves: [{ blk: 70 }, { atk: 30, blk: 20 }, { atk: 34, heal: 20 }] },
   { id: 'moray-eel', name: 'Moray Eel', hp: 420, tier: 'normal', chapter: 'sea', text: 'Bites, holds on and feels much better for it.', moves: [{ atk: 24, leech: true }, { frail: 2, blk: 30 }, { atk: 13, hits: 2, leech: true }] },
   { id: 'pirate-pelican', name: 'Pirate Pelican', hp: 780, tier: 'elite', chapter: 'sea', text: 'Elite. Your gold goes in the bag. Win to get it back.', moves: [{ steal: 25, atk: 20 }, { atk: 12, hits: 3 }, { blk: 60, str: 1 }, { shred: 1, atk: 34 }] },
-  { id: 'hammer-shark', name: 'Hammer Shark', hp: 850, tier: 'elite', chapter: 'sea', text: 'Elite. Smells honey from miles away and hits like a hammer.', moves: [{ atk: 38 }, { shred: 1, atk: 16, hits: 2 }, { blk: 50, str: 2 }] },
+  { id: 'hammer-shark', name: 'Hammerhead', hp: 850, tier: 'elite', chapter: 'sea', text: 'Elite. Smells honey from miles away and swings its whole head at you.', moves: [{ atk: 38 }, { shred: 1, atk: 16, hits: 2 }, { blk: 50, str: 2 }] },
   { id: 'old-kraken', name: 'Old Kraken', hp: 1700, tier: 'boss', chapter: 'sea', text: 'Boss. Eight arms, one crown and no patience for visitors.', moves: [{ atk: 10, hits: 4 }, { dim: 1, blk: 80 }, { atk: 40, frail: 1 }, { str: 1, atk: 9, hits: 4 }, { weak: 2, atk: 16, pierce: 12 }] },
   // The Lantern Island: jungle and ruins.
   { id: 'hornet-guards', name: 'Hornet Guards', hp: 240, tier: 'easy', chapter: 'island', text: 'Three little spears, all pointing at you.', moves: [{ atk: 8, hits: 3 }, { pierce: 6, atk: 12 }, { atk: 9, hits: 3 }] },

@@ -12,8 +12,8 @@
     "feet": 0.914
   },
   "archer-fish": {
-    "head": 0.234,
-    "feet": 0.768
+    "head": 0.221,
+    "feet": 0.779
   },
   "ash-hound": {
     "head": 0.081,
@@ -60,8 +60,8 @@
     "feet": 0.911
   },
   "hammer-shark": {
-    "head": 0.091,
-    "feet": 0.909
+    "head": 0.25,
+    "feet": 0.75
   },
   "hermit-crab": {
     "head": 0.19,
@@ -84,8 +84,8 @@
     "feet": 0.914
   },
   "jelly-twins": {
-    "head": 0.086,
-    "feet": 0.914
+    "head": 0.102,
+    "feet": 0.898
   },
   "jungle-boa": {
     "head": 0.086,
@@ -120,8 +120,8 @@
     "feet": 0.914
   },
   "moray-eel": {
-    "head": 0.086,
-    "feet": 0.914
+    "head": 0.25,
+    "feet": 0.75
   },
   "mosquito-trio": {
     "head": 0.315,
@@ -184,8 +184,8 @@
     "feet": 0.911
   },
   "puffer-fish": {
-    "head": 0.104,
-    "feet": 0.896
+    "head": 0.154,
+    "feet": 0.849
   },
   "raccoon": {
     "head": 0.07,

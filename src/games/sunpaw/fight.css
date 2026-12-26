@@ -118,10 +118,9 @@
 }
 @media (min-aspect-ratio: 13 / 25) {
   .ld.ld-lantern.ld-ch-city {
-    --ground: 0.9;
-    --pipe: 0.17;
-    --tunnel-x: 0.002;
-    --glow-x: 32%;
+    --ground: 0.79;
+    --tunnel-x: 0;
+    --glow-x: 35.5%;
     --glow-y: 34%;
   }
   .ld.ld-lantern.ld-ch-sea {
@@ -133,7 +132,10 @@
     --glow-y: 32%;
   }
   .ld.ld-lantern.ld-ch-island {
-    --ground: 0.9;
+    --ground: 0.77;
+    --tunnel-x: 0.004;
+    --glow-x: 35%;
+    --glow-y: 35%;
   }
   .ld.ld-lantern.ld-ch-mangrove {
     --ground: 0.83;

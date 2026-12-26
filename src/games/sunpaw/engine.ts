@@ -723,8 +723,13 @@ export function endTurn(run: Run): Fx[] {
     fx.push({ target: 'player', text: `-${stolen} gold`, kind: 'info' });
   }
   if (m.spikes) e.spikes = (e.spikes ?? 0) + m.spikes;
-  const shredded = m.shred ? b.blk : 0;
-  if (m.shred) b.blk = 0;
+  // Shred wipes the block that is left after the first hit, so later hits land in full.
+  let shredded = 0;
+  const shred = () => {
+    shredded = b.blk;
+    b.blk = 0;
+  };
+  if (m.shred && !m.atk) shred();
   if (m.atk || m.pierce) {
     const per = m.atk ? atkOf(m, e.str - (m.str ?? 0)) : 0;
     const hits = m.atk ? (m.hits ?? 1) : 0;
@@ -736,6 +741,7 @@ export function endTurn(run: Run): Fx[] {
       run.hp = Math.max(0, run.hp - d);
       taken += d;
       if (d && has(run, 'thorn-bracer')) hitEnemy(run, 4, fx);
+      if (m.shred && i === 0) shred();
     }
     if (m.pierce) {
       run.hp = Math.max(0, run.hp - m.pierce);
@@ -749,7 +755,7 @@ export function endTurn(run: Run): Fx[] {
       fx.push({ target: 'enemy', text: `+${leeched}`, kind: 'heal' });
     }
     const total = per * hits + (m.pierce ?? 0);
-    const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `${m.pierce} through block` : '', shredded ? `shreds your ${shredded} block` : ''].filter(Boolean);
+    const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `pierce ${m.pierce}` : '', shredded ? `shreds your last ${shredded} block` : ''].filter(Boolean);
     log(run, `${def.name} attacks`, { kind: 'enemy', sub: `${bits.join(', ')}${taken === total ? '' : taken ? `, ${total - taken} blocked` : ', all blocked'}${leeched ? `, heals ${leeched}` : ''}`, dmg: taken });
   }
   const other: string[] = [];

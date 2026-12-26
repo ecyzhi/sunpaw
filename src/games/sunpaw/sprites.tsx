@@ -32,7 +32,7 @@ export function EnemySprite({ id, name }: { id: string; name: string }) {
 
 const MASK_FILES = import.meta.glob<string>('./art/masks/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
 const MASKS: Record<string, string> = Object.fromEntries(Object.entries(MASK_FILES).map(([path, url]) => [path.split('/').pop()!.replace('.webp', ''), url]));
-const FLYING = new Set(['cave-bats', 'night-bats', 'lantern-moth', 'sunset-moth']);
+const FLYING = new Set(['cave-bats', 'night-bats', 'lantern-moth', 'sunset-moth', 'sewer-wraith']);
 
 /** Where a character's head and feet are in its picture, so everyone stands on the same ground. */
 export function fighterBox(id: string) {

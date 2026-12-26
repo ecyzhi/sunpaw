@@ -1,8 +1,9 @@
 // Static game content for the game: suits, hands, card mods, relics,
 // enemies and shrine events. Rules that use these live in engine.ts.
 
-export type Suit = 'blade' | 'shield' | 'herb' | 'rune';
-export type Mod = 'ember' | 'glass' | 'echo' | 'gilded' | 'iron' | 'thorn' | 'moon' | 'wild';
+/** The four suits of the deck, and Wraith: the curse's cards (see WRAITH), never offered as rewards. */
+export type Suit = 'blade' | 'shield' | 'herb' | 'rune' | 'wraith';
+export type Mod = 'ember' | 'glass' | 'echo' | 'gilded' | 'iron' | 'thorn' | 'moon' | 'wild' | 'heart';
 
 export const SUITS: { id: Suit; name: string; text: string }[] = [
   { id: 'blade', name: 'Blade', text: 'Deals damage and adds +1 multiplier.' },
@@ -10,6 +11,13 @@ export const SUITS: { id: Suit; name: string; text: string }[] = [
   { id: 'herb', name: 'Herb', text: 'Deals damage and heals 2 HP.' },
   { id: 'rune', name: 'Rune', text: 'A spell: its share of the damage ignores enemy block.' },
 ];
+
+/** The Sewer Wraith's curse: a set of 1 to 10 that clogs the deck until the next elite or boss. */
+export const WRAITH: { id: Suit; name: string; text: string } = {
+  id: 'wraith',
+  name: 'Wraith',
+  text: 'Counts towards poker hands, but its rank adds nothing and its share of the score is lost. Gone when the next elite or boss fight starts.',
+};
 
 export type HandName =
   | 'Straight flush'
@@ -44,6 +52,7 @@ export const MODS: Record<Mod, { name: string; text: string }> = {
   thorn: { name: 'Thorn', text: 'Gives the enemy 3 bleed when it scores.' },
   moon: { name: 'Moon', text: 'Draw 1 more card when it scores. You can hold at most 10 cards; extra draws are lost.' },
   wild: { name: 'Wild', text: 'Counts as every suit for a flush.' },
+  heart: { name: 'Heart', text: '+2 max HP when it scores. Works twice, then wears off.' },
 };
 
 export type Rarity = 'common' | 'uncommon' | 'rare';
@@ -55,6 +64,8 @@ export interface RelicDef {
   icon: string;
   /** The goal (meta.ts) that adds this relic to the pool. Relics without one are always in it. */
   unlock?: string;
+  /** Only given by a nap spot king; never in rewards, shops or honey pots. */
+  gift?: boolean;
 }
 
 export const RELICS: RelicDef[] = [
@@ -97,7 +108,21 @@ export const RELICS: RelicDef[] = [
   { id: 'last-cookie', name: 'Last Cookie', text: 'The last hand you play each turn scores ×1.5.', rarity: 'rare', icon: 'cookie' },
   { id: 'patchwork', name: 'Patchwork Quilt', text: '+1 multiplier for each different suit among the scoring cards.', rarity: 'uncommon', icon: 'quilt', unlock: 'naturalist' },
   { id: 'bear-hug', name: 'Bear Hug', text: 'When you end your turn, deal damage equal to half your block.', rarity: 'rare', icon: 'hug', unlock: 'naturalist' },
+  // Gifts from the nap spot kings (KINGS below).
+  { id: 'quill-crown', name: 'Quill Crown', text: 'Each Thorn card that scores also gives bleed equal to 5% of the hand’s Blade damage.', rarity: 'rare', icon: 'thorn', gift: true },
+  { id: 'scale-mail', name: 'Scale Mail', text: 'Each Iron card in your hand when you end your turn also makes enemy hits 5% weaker (up to 25%). Pierce ignores it.', rarity: 'rare', icon: 'shield', gift: true },
 ];
+
+/** How many cards a nap spot king enhances. */
+export const KING_CARDS = 5;
+
+export type KingId = 'porcupine-king' | 'pangolin-king';
+/** Helpful kings who may be napping at a nap spot, each at most once per run. The id is also their sprite. */
+export const KINGS: { id: KingId; name: string; text: string; mod: Mod; relic: string; thanks: string }[] = [
+  { id: 'porcupine-king', name: 'Porcupine King', text: 'A porcupine in a tiny crown is dozing by the pipe. He offers to share his quills.', mod: 'thorn', relic: 'quill-crown', thanks: 'He plucks a few quills and pins them on. Mind your paws:' },
+  { id: 'pangolin-king', name: 'Pangolin King', text: 'A pangolin in a tiny crown is curled up by the pipe. He offers to share his scales.', mod: 'iron', relic: 'scale-mail', thanks: 'He polishes some scales and stitches them on. Clink:' },
+];
+export const kingById = (id: string) => KINGS.find((k) => k.id === id)!;
 
 export const relicById = (id: string) => RELICS.find((r) => r.id === id)!;
 
@@ -134,6 +159,8 @@ export interface EnemyDef {
   moves: Intent[];
   /** Earliest floor it can appear on (fights and elites). */
   from?: number;
+  /** Only met in a curious spot: as tough as its tier, but never rolled for a fight or elite room. */
+  event?: boolean;
 }
 
 export const ENEMIES: EnemyDef[] = [
@@ -157,6 +184,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'crow-bandit', name: 'Crow Bandit', hp: 800, tier: 'elite', text: 'Elite. Steals gold, grows sharp feathers and pecks through your block.', moves: [{ steal: 20, atk: 18 }, { atk: 9, hits: 4 }, { blk: 50, spikes: 4 }, { steal: 20, pierce: 14 }] },
   { id: 'honey-badger', name: 'Honey Badger', hp: 880, tier: 'elite', from: 7, text: 'Elite. Fearless, and every bite that lands patches it up.', moves: [{ atk: 24, leech: true }, { str: 3, blk: 50 }, { atk: 12, hits: 3 }, { shred: 1, atk: 18, hits: 2 }] },
   { id: 'toad-queen', name: 'Toad Queen', hp: 780, tier: 'elite', text: 'Elite. Sits on her lily throne and grows warts that sting.', moves: [{ blk: 60, heal: 40 }, { atk: 16, hits: 2, weak: 1 }, { atk: 44, spikes: 2 }] },
+  { id: 'sewer-wraith', name: 'Sewer Wraith', hp: 720, tier: 'elite', event: true, text: 'As tough as an elite. It only wants to be scary, and it is very good at it.', moves: [{ dim: 1, atk: 22 }, { atk: 11, hits: 3 }, { blk: 55, frail: 2 }, { weak: 1, atk: 16, pierce: 10 }] },
   { id: 'hollow-king', name: 'The Rat King', hp: 1660, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 22, pierce: 10 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
 ];
 

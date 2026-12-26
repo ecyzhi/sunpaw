@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { BACKPACKS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, enemyById, relicById, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
+import { BACKPACKS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, WRAITH, enemyById, kingById, relicById, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
 import {
   EVENTS,
   FLOORS,
@@ -29,6 +29,10 @@ import {
   HP_UP,
   depthOf,
   isEndless,
+  kingCards,
+  plainCards,
+  scaleCut,
+  visitKing,
   totalFloor,
   shopRemove,
   spiceOf,
@@ -54,12 +58,12 @@ import './game.css';
 import './fight.css';
 
 type Float = Fx & { key: number };
-type Picker = { title: string; note: string; onPick: (id: number) => void } | null;
+type Picker = { title: string; note: string; cards?: Card[]; onPick: (id: number) => void } | null;
 type Mode = 'story' | 'endless';
 /** A goal just completed or a spice level just unlocked, shown for a few seconds. */
 type Toast = { key: number; title: string; body: string };
 
-const suitName = (s: string) => SUITS.find((x) => x.id === s)!.name;
+const suitName = (s: string) => (s === 'wraith' ? WRAITH : SUITS.find((x) => x.id === s)!).name;
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function Sunpaw() {
@@ -373,6 +377,7 @@ export default function Sunpaw() {
             setPicker({
               title: 'Sharpen a card',
               note: 'The card adds +4 to the score base whenever it scores, for the rest of the run.',
+              cards: run.deck.filter((c) => c.s !== 'wraith'),
               onPick: (id) => act((r) => sharpen(r, id)),
             })
           }
@@ -432,7 +437,7 @@ export default function Sunpaw() {
         <Modal title={picker.title} onClose={() => setPicker(null)}>
           <p className="ld-muted">{picker.note}</p>
           <DeckGrid
-            cards={run.deck}
+            cards={picker.cards ?? run.deck}
             onPick={(id) => {
               picker.onPick(id);
               setPicker(null);
@@ -814,6 +819,7 @@ function ScoreIntent({ s }: { s: Score }) {
   if (s.block > 0) parts.push(<span key="b" className="blk"><Icon name="blk" size={15} />{s.block}</span>);
   if (s.heal > 0) parts.push(<span key="h" className="heal"><Icon name="heal" size={15} />{s.heal}</span>);
   if (s.bleed > 0) parts.push(<span key="l" className="hit"><Icon name="bleed" size={15} />{s.bleed}</span>);
+  if (s.maxHp > 0) parts.push(<span key="m" className="heal"><Icon name="heart" size={15} />+{s.maxHp}</span>);
   if (s.gold > 0) parts.push(<span key="g" className="buf"><Icon name="gold" size={15} />{s.gold}</span>);
   return <>{parts}</>;
 }
@@ -825,6 +831,7 @@ function describeScore(s: Score) {
   if (s.block > 0) out.push(`${s.block} block`);
   if (s.heal > 0) out.push(`heal ${s.heal}`);
   if (s.bleed > 0) out.push(`${s.bleed} bleed`);
+  if (s.maxHp > 0) out.push(`+${s.maxHp} max HP`);
   if (s.gold > 0) out.push(`${s.gold} gold`);
   return `This hand: ${out.join(', ') || 'nothing'}.`;
 }
@@ -864,6 +871,7 @@ const STATUS_TEXT: Record<string, string> = {
   frail: 'Your Shields give 25% less block for this many more turns.',
   dim: 'Your eyes are dusty: you hold 1 fewer card next turn.',
   spikes: 'You take this much damage every time you play a hand. Block soaks it. Lasts the whole fight.',
+  scales: 'Percent off every enemy hit if you end your turn holding these Iron cards. Pierce ignores it.',
   stolen: 'Gold it took from you. Beat it to get it all back.',
 };
 
@@ -922,8 +930,10 @@ function enemyEffects(run: Run) {
 
 function playerEffects(run: Run) {
   const b = run.battle!;
+  const cut = scaleCut(run);
   return [
     b.blk > 0 && { key: 'block', label: 'Block', value: b.blk, cls: 'blk', icon: 'blk' },
+    cut > 0 && { key: 'scales', label: 'Scale Mail', value: `${cut}%`, cls: 'blk', icon: 'shield' },
     b.weak > 0 && { key: 'weak', label: 'Weak', value: b.weak, cls: 'deb', icon: 'weak' },
     (b.frail ?? 0) > 0 && { key: 'frail', label: 'Frail', value: b.frail!, cls: 'deb', icon: 'frail' },
     b.dim > 0 && { key: 'dim', label: 'Dim', value: '', cls: 'deb', icon: 'dim' },
@@ -1498,7 +1508,16 @@ function Breakdown({ s }: { s: Score }) {
       <div>
         <dt>Split</dt>
         <dd>
-          {s.shields === 0 ? (
+          {s.wraiths > 0 ? (
+            <>
+              {s.wraiths} of {s.cards} cards are Wraiths, so {s.wasted} is lost: <b className="hit">{s.dmg} damage</b>
+              {s.block > 0 && (
+                <>
+                  {' '}and <b className="blk">{s.block} block</b>
+                </>
+              )}
+            </>
+          ) : s.shields === 0 ? (
             <>
               no Shields, so all {s.total} is <b className="hit">damage</b>
             </>
@@ -1530,6 +1549,14 @@ function Breakdown({ s }: { s: Score }) {
           </dd>
         </div>
       )}
+      {s.maxHp > 0 && (
+        <div>
+          <dt>Heart</dt>
+          <dd>
+            <b className="heal">+{s.maxHp} max HP</b>
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -1548,7 +1575,12 @@ function CardView({ card, selected, scoring, small, faded, style, onClick }: { c
       </span>
       {(card.mod || card.bonus > 0) && (
         <span className="ld-fc-marks">
-          {card.mod && <span className="ld-fc-mod">{MODS[card.mod].name}</span>}
+          {card.mod && (
+            <span className="ld-fc-mod">
+              {MODS[card.mod].name}
+              {card.uses ? ` ×${card.uses}` : ''}
+            </span>
+          )}
           {card.bonus > 0 && <span className="ld-fc-bonus">+{card.bonus}</span>}
         </span>
       )}
@@ -1565,18 +1597,19 @@ function CardView({ card, selected, scoring, small, faded, style, onClick }: { c
   );
 }
 
-function DeckGrid({ cards, onPick, drawn }: { cards: Card[]; onPick?: (id: number) => void; drawn?: Set<number> }) {
+function DeckGrid({ cards, onPick, drawn, picked }: { cards: Card[]; onPick?: (id: number) => void; drawn?: Set<number>; picked?: number[] }) {
   const sorted = [...cards].sort((a, b) => a.s.localeCompare(b.s) || a.r - b.r);
   const mods = cards.filter((c) => c.mod);
   return (
     <>
       <div className="ld-deck">
         {sorted.map((c) => (
-          <CardView key={c.id} card={c} small faded={drawn?.has(c.id)} onClick={onPick ? () => onPick(c.id) : undefined} />
+          <CardView key={c.id} card={c} small faded={drawn?.has(c.id)} selected={picked?.includes(c.id)} onClick={onPick ? () => onPick(c.id) : undefined} />
         ))}
       </div>
-      {!onPick && mods.length > 0 && (
+      {!onPick && (mods.length > 0 || cards.some((c) => c.s === 'wraith')) && (
         <ul className="ld-modlist">
+          {cards.some((c) => c.s === 'wraith') && <WraithNote />}
           {[...new Set(mods.map((c) => c.mod!))].map((m) => (
             <li key={m}>
               <b>{MODS[m].name}:</b> {MODS[m].text}
@@ -1833,12 +1866,20 @@ type Act = (fn: (r: Run) => Fx[] | void) => void;
 /** A honey coin, for prices and winnings. */
 const Coin = () => (UI['hud-coin'] ? <img className="ld-coin" src={UI['hud-coin']} alt="gold" width={22} height={22} draggable={false} /> : <Icon name="gold" size={16} title="gold" />);
 
+const WraithNote = () => (
+  <li>
+    <b>{WRAITH.name}:</b> {WRAITH.text}
+  </li>
+);
+
 /** What the marks on these cards do, one line each. */
 function ModNotes({ cards }: { cards: Card[] }) {
   const mods = [...new Set(cards.filter((c) => c.mod).map((c) => c.mod!))];
-  if (!mods.length) return null;
+  const cursed = cards.some((c) => c.s === 'wraith');
+  if (!mods.length && !cursed) return null;
   return (
     <ul className="ld-modlist">
+      {cursed && <WraithNote />}
       {mods.map((m) => (
         <li key={m}>
           <b>{MODS[m].name}:</b> {MODS[m].text}
@@ -1886,6 +1927,11 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
           <span className="ld-gain gold">
             <Coin />+{rw.gold}
           </span>
+          {rw.maxHp && (
+            <span className="ld-gain heal">
+              <Icon name="heart" size={16} />+{rw.maxHp} max HP
+            </span>
+          )}
           {rw.nextDepth && ` A pipe leads further down: depth ${depthOf(run) + 2} is harder. You nap a little (+30% HP) on the way.`}
         </>
       }
@@ -1900,7 +1946,8 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
           </RelicCard>
         </>
       )}
-      <h3>{rw.cardTaken ? 'Card added to your deck' : 'Pick a card to add to your deck'}</h3>
+      {rw.maxHp && <p className="ld-result">The wraith says sorry for the fuss. Being brave feels good.</p>}
+      {rw.cards.length > 0 && <h3>{rw.cardTaken ? 'Card added to your deck' : 'Pick a card to add to your deck'}</h3>}
       <div className="ld-picks">
         {rw.cards.map((c, i) => (
           <div key={c.id} className="ld-pick">
@@ -2031,8 +2078,13 @@ function Outcome({ gains, cards, relic }: { gains?: Gain[]; cards?: Card[]; reli
 
 function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () => void }) {
   const c = run.camp!;
+  const king = c.king ? kingById(c.king) : null;
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const need = c.done ? 0 : kingCards(run);
+  const togglePick = (id: number) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < need ? [...picked, id] : picked);
   return (
-    <RoomFrame art="camp" title="Nap spot" sub="A dry, warm corner by a boiler pipe. Choose one.">
+    <RoomFrame art="camp" title="Nap spot" guest={king?.id} sub={king ? `${king.text} Choose one.` : 'A dry, warm corner by a boiler pipe. Choose one.'}>
       {!c.done ? (
         <div className="ld-choices">
           <button type="button" className="ld-choice" onClick={() => act(rest)} disabled={run.hp >= run.max}>
@@ -2045,12 +2097,49 @@ function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () =
             <b>Sharpen</b>
             <span className="ld-muted">Pick a card. It adds +4 to the base whenever it scores.</span>
           </button>
+          {king && (
+            <button type="button" className="ld-choice" onClick={() => setPicking(true)}>
+              <Icon name="crown" size={24} />
+              <b>Ask the {king.name}</b>
+              <span className="ld-muted">
+                Pick {need} {need === 1 ? 'card' : 'cards'} to become {MODS[king.mod].name} cards, and get his {relicById(king.relic).name}. You only meet him once.
+              </span>
+            </button>
+          )}
         </div>
       ) : (
         <>
-          <p className="ld-result">{c.done === 'rest' ? 'You curl up for a cosy nap.' : 'Your card is sharper now (+4):'}</p>
-          <Outcome gains={c.healed ? [{ kind: 'hp', v: c.healed }] : undefined} cards={c.card ? [c.card] : undefined} />
+          <p className="ld-result">{c.done === 'king' && king ? king.thanks : c.done === 'rest' ? 'You curl up for a cosy nap.' : 'Your card is sharper now (+4):'}</p>
+          <Outcome gains={c.healed ? [{ kind: 'hp', v: c.healed }] : undefined} cards={c.cards ?? (c.card ? [c.card] : undefined)} relic={c.done === 'king' ? king?.relic : undefined} />
         </>
+      )}
+      {picking && king && (
+        <Modal
+          title={`Pick ${need} ${need === 1 ? 'card' : 'cards'}`}
+          onClose={() => setPicking(false)}
+          top={
+            <>
+              <p className="ld-muted">
+                <b>{MODS[king.mod].name}:</b> {MODS[king.mod].text} <b>{relicById(king.relic).name}:</b> {relicById(king.relic).text}
+              </p>
+              <div className="ld-row">
+                <button
+                  type="button"
+                  className="ld-btn ld-pri"
+                  disabled={picked.length !== need}
+                  onClick={() => {
+                    setPicking(false);
+                    act((r) => visitKing(r, picked));
+                  }}
+                >
+                  {picked.length === need ? `Make them ${MODS[king.mod].name} cards` : `${picked.length} of ${need} picked`}
+                </button>
+              </div>
+            </>
+          }
+        >
+          <DeckGrid cards={plainCards(run)} picked={picked} onPick={togglePick} />
+        </Modal>
       )}
       <div className="ld-row ld-gap">
         <button type="button" className={c.done ? 'ld-btn ld-pri' : 'ld-btn'} onClick={() => act(backToMap)}>
@@ -2065,7 +2154,7 @@ function EventView({ run, act }: { run: Run; act: Act }) {
   const ev = run.event!;
   const def = EVENTS.find((e) => e.id === ev.id)!;
   return (
-    <RoomFrame art="event" title={def.name} sub={def.text}>
+    <RoomFrame art="event" title={def.name} sub={def.text} guest={def.guest}>
       {!ev.result ? (
         <div className="ld-choices">
           {def.options.map((o, i) => (

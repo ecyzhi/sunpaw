@@ -1,5 +1,6 @@
 // Felt art made in ComfyUI: the counters' icons in ./art/ui/, one picture per room
-// in ./art/rooms/ (its subject in the middle, a copper pipe across the top) and one
+// and chapter in ./art/rooms/ (<chapter>-<room>, the sewer's without a chapter; its
+// subject in the middle, a pipe or branch across the top) and one
 // per relic in ./art/relics/ (named after the relic's id, on dark teal felt).
 // Looked up by file name; without a picture the drawn icon is used.
 // The logo, ./art/logo.webp, is a felt patch cut out of its background.

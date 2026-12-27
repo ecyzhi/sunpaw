@@ -415,6 +415,41 @@
   animation-duration: 4.2s;
   animation-delay: -1.8s;
 }
+/* everyone stands about in their own way: small ones hop, big ones sway, fliers hover */
+.ld-enemy.ld-easy .ld-fighter {
+  animation: ld-fidget 4.6s ease-in-out -1.8s infinite;
+}
+.ld-enemy:is(.ld-elite, .ld-boss) .ld-fighter {
+  animation: ld-sway 5.4s ease-in-out -1.8s infinite;
+}
+.ld-ent .ld-fighter.ld-flier {
+  animation: ld-hover 3.4s ease-in-out -1s infinite;
+}
+@keyframes ld-fidget {
+  0%, 56%, 100% { transform: none; }
+  28% { transform: translateY(-1.2%) scaleY(1.016); }
+  62% { transform: scale(1.035, 0.95); }
+  69% { transform: translateY(-4.5%) scale(0.985, 1.03) rotate(1.5deg); }
+  76% { transform: scale(1.03, 0.96); }
+  82% { transform: none; }
+}
+@keyframes ld-sway {
+  0%, 100% { transform: rotate(-1.1deg); }
+  25% { transform: translateY(-1%) scaleY(1.014); }
+  50% { transform: rotate(1.1deg); }
+  75% { transform: translateY(-1%) scaleY(1.014); }
+}
+@keyframes ld-hover {
+  0%, 100% { transform: translateY(1.5%) rotate(-1.4deg); }
+  50% { transform: translateY(-4.5%) rotate(1.4deg); }
+}
+/* the plank at sea is never quite still */
+.ld-ch-sea :is(.ld-sewer, .ld-ent) {
+  animation: ld-afloat 6.5s ease-in-out infinite;
+}
+@keyframes ld-afloat {
+  50% { transform: translateY(-5px); }
+}
 .ld-lit {
   position: absolute;
   inset: 0;
@@ -635,52 +670,28 @@
 .ld-float.dmg { color: #ff8f7a; }
 .ld-float.blk { color: var(--blk); }
 .ld-float.heal { color: var(--heal); }
+.ld-float.info { color: var(--buf); }
 .ld-float.blk,
 .ld-float.info { font-size: clamp(20px, 3.6dvh, 30px); }
 @keyframes ld-up {
   to { transform: translate(-50%, -48px); opacity: 0; }
 }
 
-/* moves */
-.ld-ent.shake {
-  animation: ld-shake 0.35s;
-}
-@keyframes ld-shake {
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
-}
-.ld-ent.ld-lunge .ld-fighter {
-  animation: ld-lunge-r 0.42s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-.ld-enemy.ld-lunge .ld-fighter {
-  animation-name: ld-lunge-l;
-}
-.ld-ent.shake .ld-lit img {
-  animation: ld-hit 0.35s;
-}
+/* moves: attacks and hits are in juice.ts, over the idle movement above */
 .ld-enemy.ld-dying {
   animation: ld-enemy-fade 0.65s ease forwards;
 }
 .ld-enemy.ld-dying * {
   pointer-events: none;
 }
-@keyframes ld-lunge-r {
-  30% { transform: translate(26px, -4px) rotate(3deg); }
-}
-@keyframes ld-lunge-l {
-  30% { transform: translate(-26px, -4px) rotate(-3deg); }
-}
-@keyframes ld-hit {
-  20% { filter: brightness(2) saturate(1.15); }
-}
 @keyframes ld-enemy-fade {
-  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 0; transform: translateY(14px) scale(0.94); }
 }
 
 /* ---------- the hand ---------- */
 .ld-dock {
   position: absolute;
-  z-index: 5;
+  z-index: 4;
   inset: auto calc(var(--px) + var(--side-panel)) var(--pb) var(--px);
   max-width: 1320px;
   margin-inline: auto;
@@ -735,6 +746,7 @@
 }
 @media (orientation: portrait) {
   .ld-hand .ld-fc,
+  .ld-plus,
   .ld-slot {
     translate: calc(-50% + var(--kr) * (var(--cw) + 6px)) calc(var(--row) * var(--strip) + var(--kr) * var(--kr) * 1.6px);
     rotate: calc(var(--kr) * 1.3deg);
@@ -767,6 +779,7 @@
 }
 @media (orientation: landscape) {
   .ld-hand .ld-fc,
+  .ld-plus,
   .ld-slot {
     translate: calc(-50% + var(--k) * var(--step)) calc(var(--k) * var(--k) * var(--ch) * 0.0074);
     rotate: calc(var(--k) * 1.6deg);
@@ -788,7 +801,62 @@
   from { transform: scale(0.7); }
 }
 
-/* played cards fly up into the tunnel */
+/* counting a hand: the card being added hops, with what it adds over it */
+.ld-hand .ld-fc.ld-hop {
+  animation: ld-deal 0.36s cubic-bezier(0.2, 0.8, 0.3, 1) backwards, ld-card-hop 0.2s ease-out;
+  filter: brightness(1.25);
+}
+.ld-hand .ld-fc.ld-away {
+  opacity: 0;
+}
+@keyframes ld-card-hop {
+  40% { scale: 1.08; }
+}
+.ld-hand .ld-plus {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 30;
+  width: var(--cw);
+  text-align: center;
+  pointer-events: none;
+}
+.ld-plus b {
+  position: relative;
+  top: calc(var(--lift) * -1 - 0.7em);
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 10px;
+  background: var(--lan-cream);
+  color: var(--lan-ink);
+  font: 400 clamp(17px, 2.8dvh, 26px) / 1.25 var(--lan-font);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+  animation: ld-total-pop 0.16s ease-out;
+}
+/* the card a tip points at */
+.ld-hand .ld-fc.ld-hint {
+  filter: brightness(1.1);
+  animation: ld-deal 0.36s cubic-bezier(0.2, 0.8, 0.3, 1) backwards, ld-hint 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 45ms), 0s;
+}
+@keyframes ld-hint {
+  0%, 100% { box-shadow: 0 0 0 2px var(--lan-pick), 0 0 10px rgba(255, 180, 70, 0.5); }
+  50% { box-shadow: 0 0 0 4px var(--lan-pick), 0 0 26px rgba(255, 180, 70, 0.95); }
+}
+/* over the scene and the hand while something is shown, under the counters */
+.ld-skip {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+}
+.ld-foe-turn .ld-intent {
+  scale: 1.12;
+}
+.ld-intent {
+  transition: scale 0.15s;
+}
+
+/* played cards are thrown at the enemy */
 .ld-played {
   position: absolute;
   inset: 0;
@@ -799,16 +867,17 @@
   position: absolute;
   top: calc(var(--foot) * 0.62);
   left: calc(var(--mid) + var(--off) * var(--cw) * 0.42);
-  animation: ld-ghost 0.68s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-  animation-delay: calc(var(--i) * 35ms);
+  animation: ld-ghost 0.42s cubic-bezier(0.5, 0, 0.7, 0.4) forwards;
+  animation-delay: calc(var(--i) * 25ms);
 }
 .ld-ghost .ld-fc {
   --cw: clamp(56px, 9dvh, 84px);
 }
 @keyframes ld-ghost {
-  0% { opacity: 0; transform: translate(-50%, 40px) rotate(-3deg); }
-  30% { opacity: 1; transform: translate(-50%, 0) scale(1.1) rotate(-1deg); }
-  100% { opacity: 0; transform: translate(-50%, -60px) scale(0.7) rotate(3deg); }
+  0% { opacity: 0; transform: translate(-50%, 60px) rotate(-6deg); }
+  25% { opacity: 1; transform: translate(-50%, 0) scale(1.08) rotate(-2deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--fx) - var(--off) * var(--cw) * 0.42), -30px) scale(0.45) rotate(50deg); }
 }
 /* ---------- buttons ---------- */
 .ld-actions {
@@ -1082,9 +1151,12 @@
 @media (prefers-reduced-motion: reduce) {
   .ld-sewer::after,
   .ld-ent .ld-fighter,
-  .ld-ent.ld-lunge .ld-fighter,
-  .ld-ent.shake,
-  .ld-ent.shake .ld-lit img,
+  .ld-ent .ld-fighter.ld-flier,
+  .ld-enemy:is(.ld-easy, .ld-elite, .ld-boss) .ld-fighter,
+  .ld-ch-sea :is(.ld-sewer, .ld-ent),
+  .ld-hand .ld-fc.ld-hint,
+  .ld-intro,
+  .ld-intro *,
   .ld-hp.low .ld-hp-fill {
     animation: none;
   }
@@ -1101,5 +1173,112 @@
   }
   .ld-ghost {
     animation: none;
+  }
+}
+
+/* ---------- a boss drops in ---------- */
+.ld-meeting .ld-board {
+  visibility: hidden;
+}
+.ld-intro {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: max(17dvh, calc(var(--tag-y) + var(--tag-h) + 16px)) 16px 0;
+  background: linear-gradient(rgba(5, 10, 12, 0.72) 30%, rgba(5, 10, 12, 0.1) 75%);
+  text-align: center;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 0, 0, 0.7);
+  animation: ld-intro 2.1s ease both;
+}
+.ld-intro > div {
+  max-width: 620px;
+}
+.ld-intro span {
+  display: block;
+  font: 400 clamp(16px, 2.4dvh, 22px) / 1.3 var(--lan-font);
+  color: var(--lan-cream);
+}
+.ld-intro b {
+  display: block;
+  font: 400 clamp(40px, 12dvmin, 96px) / 1.05 var(--lan-font);
+  color: var(--lan-glow);
+  animation: ld-intro-name 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 0.1s backwards;
+}
+.ld-intro p {
+  margin-top: 8px;
+  font-size: 17px;
+  animation: ld-intro-line 0.4s ease-out 0.7s backwards;
+}
+@keyframes ld-intro {
+  0% { opacity: 0; }
+  10%, 86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes ld-intro-name {
+  from { opacity: 0; transform: scale(1.7); }
+}
+@keyframes ld-intro-line {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ld-intro {
+    padding-top: 12px;
+  }
+}
+
+/* ---------- the first fight's tips ---------- */
+.ld-tip {
+  position: absolute;
+  z-index: 6;
+  left: var(--mid);
+  bottom: calc(100% - var(--foot) - 4px);
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  width: min(370px, calc(100dvw - 2 * var(--px)));
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--felt) center / 260px, var(--lan-cream);
+  background-blend-mode: multiply;
+  color: var(--lan-ink);
+  font: 500 16px / 1.4 var(--font-sans);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.ld-tip b {
+  font-weight: 700;
+}
+.ld-tip > div {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (orientation: portrait) and (min-aspect-ratio: 13 / 25) {
+  /* the score is between the fighters here: talk about it from above */
+  .ld-tip-play {
+    top: calc(var(--tag-y) + var(--tag-h) + 8px);
+    bottom: auto;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+.ld-tip-skip {
+  min-height: 44px;
+  margin: -8px -8px -10px 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: #6a4a22;
+  font: 600 14px / 1 var(--font-sans);
+  text-decoration: underline;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ld-tip {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    width: min(560px, 80dvw);
+    padding: 8px 14px;
+    font-size: 14px;
   }
 }

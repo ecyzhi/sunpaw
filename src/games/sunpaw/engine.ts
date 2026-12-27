@@ -162,6 +162,9 @@ export interface Run {
   chapter?: ChapterId;
   /** Endless mode: after the boss a new, harder map begins, in another chapter picked at random. */
   mode?: 'story' | 'endless';
+  /** Endless mode: the chapters it picks from, those beaten in the story when the run began.
+   *  Older saves don't have it until Sunpaw.tsx fills it in. */
+  pool?: ChapterId[];
   /** Endless mode: how many dungeons have been cleared (0 on the first). */
   depth?: number;
   /** Spice level (difficulty), 0 to MAX_SPICE. Older saves don't have it (0). */
@@ -222,6 +225,8 @@ export interface RunOptions {
   extras?: string[];
   /** Story mode: the chapter to play. Endless picks its own. */
   chapter?: ChapterId;
+  /** Endless mode: the chapters it may pick (meta.ts chaptersBeaten). */
+  pool?: ChapterId[];
 }
 
 export const isEndless = (run: Run) => run.mode === 'endless';
@@ -235,13 +240,13 @@ export const totalFloor = (run: Run) => depthOf(run) * FLOORS + floorOf(run);
 export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story', opts: RunOptions = {}): Run {
   const spice = Math.max(0, Math.min(MAX_SPICE, opts.spice ?? 0));
   const pack = opts.pack ?? 'classic';
-  const hp = START_HP - (spice >= 4 ? 10 : 0) - (pack === 'tidy' ? 10 : 0);
+  const hp = START_HP - (spice >= 4 ? 10 : 0) - (pack === 'tidy' ? 10 : pack === 'trunk' ? 15 : 0);
   const run: Run = {
     v: 1,
     rng: seed | 0,
     hp,
     max: hp,
-    gold: pack === 'picnic' ? 20 : pack === 'tidy' ? 30 : pack === 'shiny' ? 0 : 60,
+    gold: { picnic: 20, tidy: 30, shiny: 0, sailor: 20, trunk: 30 }[pack] ?? 60,
     deck: [],
     nextId: 0,
     relics: [],
@@ -262,16 +267,21 @@ export function newRun(seed = Date.now(), mode: 'story' | 'endless' = 'story', o
   for (const s of ['blade', 'shield', 'herb', 'rune'] as Suit[])
     for (let r = pack === 'tidy' ? 3 : 1; r <= 10; r++) run.deck.push({ id: run.nextId++, s, r, bonus: 0 });
   if (pack === 'picnic') for (const c of shuffle(run, run.deck.slice()).slice(0, 3)) c.mod = pick(run, MOD_LIST);
-  if (pack !== 'tidy') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'common' && inPool(run, r))).id);
+  if (pack === 'sailor') for (const c of shuffle(run, run.deck.slice()).slice(0, 5)) c.mod = 'moon';
+  if (pack === 'trunk') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'rare' && inPool(run, r))).id);
+  if (pack === 'classic' || pack === 'picnic' || pack === 'shiny' || pack === 'sailor') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'common' && inPool(run, r))).id);
   if (pack === 'shiny') takeRelic(run, pick(run, RELICS.filter((r) => r.rarity === 'uncommon' && inPool(run, r))).id);
+  if (mode === 'endless') run.pool = opts.pool;
   run.chapter = mode === 'endless' ? rollChapter(run) : (opts.chapter ?? 'city');
   run.map = makeMap(run);
   return run;
 }
 
-/** Endless: any chapter, but never the same one twice in a row. */
+/** Endless: any chapter of its pool, but never the same one twice in a row while there is another. */
 function rollChapter(run: Run, last?: ChapterId): ChapterId {
-  return pick(run, CHAPTERS.filter((c) => c.id !== last)).id;
+  const pool = run.pool?.length ? run.pool : CHAPTERS.map((c) => c.id);
+  const others = pool.filter((id) => id !== last);
+  return pick(run, others.length ? others : pool);
 }
 
 function makeMap(run: Run): MapNode[] {
@@ -653,6 +663,8 @@ export function scoreHand(run: Run, cards: Card[]): Score | null {
   const suits = new Set(ev.scoring.filter((c) => c.s !== 'wraith').map((c) => c.s)).size;
   if (has(run, 'patchwork')) multParts.push({ v: suits, label: 'Patchwork Quilt' });
   if (b && has(run, 'bone-dice') && b.playedThisTurn === 0) multParts.push({ v: 3, label: 'Morning Stretch' });
+  if (b && has(run, 'captain-hat') && b.playedThisTurn > 0) multParts.push({ v: 3, label: 'Captain’s Hat' });
+  if (has(run, 'honeycomb') && ev.scoring.length === 5) multParts.push({ v: 2, label: 'Honeycomb' });
   const piggy = has(run, 'piggy-bank') ? Math.min(5, Math.floor(run.gold / 50)) : 0;
   if (piggy) multParts.push({ v: piggy, label: 'Piggy Bank' });
   if (has(run, 'colour-banner') && (n === 'Flush' || n === 'Straight flush')) timesParts.push({ v: 1.5, label: 'Rainbow Ribbon' });
@@ -804,7 +816,14 @@ export function scaleCut(run: Run) {
   return Math.min(SCALE_MAX, run.battle.hand.filter((c) => c.mod === 'iron').length * SCALE_PCT);
 }
 
-export function endTurn(run: Run): Fx[] {
+/** The steps of an enemy's turn, in the order they can happen. */
+export type Beat = 'ready' | 'bleed' | 'hug' | 'move' | 'hit' | 'pierce' | 'leech';
+
+/**
+ * End your turn: the enemy acts and your next turn starts. `beat` is called after each
+ * step, with every effect so far, so the screen can copy the run and show the turn piece by piece.
+ */
+export function endTurn(run: Run, beat: (kind: Beat, fx: Fx[]) => void = () => {}): Fx[] {
   const b = run.battle!;
   const fx: Fx[] = [];
   if (run.screen !== 'battle') return fx;
@@ -816,6 +835,7 @@ export function endTurn(run: Run): Fx[] {
     run.hp += h;
     fx.push({ target: 'player', text: `+${h}`, kind: 'heal' });
   }
+  if (fx.length) beat('ready', fx);
   if (b.weak > 0) b.weak--;
   if ((b.frail ?? 0) > 0) b.frail!--;
   const e = b.enemy;
@@ -825,6 +845,7 @@ export function endTurn(run: Run): Fx[] {
   if (e.bleed) {
     log(run, `${def.name} bleeds`, { kind: 'enemy', dmg: hitEnemy(run, e.bleed, fx) });
     e.bleed--;
+    beat('bleed', fx);
     if (e.hp <= 0) {
       winBattle(run);
       return fx;
@@ -833,6 +854,7 @@ export function endTurn(run: Run): Fx[] {
   const hug = has(run, 'bear-hug') ? Math.floor(b.blk / 2) : 0;
   if (hug) {
     log(run, 'Bear Hug', { kind: 'play', dmg: hitEnemy(run, hug, fx) });
+    beat('hug', fx);
     if (e.hp <= 0) {
       winBattle(run);
       return fx;
@@ -843,19 +865,21 @@ export function endTurn(run: Run): Fx[] {
   const muff = (n?: number) => (n && has(run, 'earmuffs') ? n - 1 : n);
   const m: Intent = { ...raw, weak: muff(raw.weak), frail: muff(raw.frail), dim: muff(raw.dim) };
   const hpBefore = e.hp;
-  if (m.str) e.str += m.str;
-  if (m.blk) e.blk += m.blk;
+  const note = (target: Fx['target'], text: string, kind: Fx['kind'] = 'info') => fx.push({ target, text, kind });
+  if (m.str) (e.str += m.str), note('enemy', `+${m.str} strength`);
+  if (m.blk) (e.blk += m.blk), note('enemy', `+${m.blk} block`, 'blk');
   if (m.heal) e.hp = Math.min(e.max, e.hp + m.heal);
-  if (m.weak) b.weak += m.weak;
-  if (m.dim) b.dim += m.dim;
-  if (m.frail) b.frail = (b.frail ?? 0) + m.frail;
+  if (e.hp > hpBefore) note('enemy', `+${e.hp - hpBefore}`, 'heal');
+  if (m.weak) (b.weak += m.weak), note('player', 'weak');
+  if (m.dim) (b.dim += m.dim), note('player', 'dim');
+  if (m.frail) (b.frail = (b.frail ?? 0) + m.frail), note('player', 'frail');
   const stolen = m.steal ? Math.min(run.gold, m.steal) : 0;
   if (stolen) {
     run.gold -= stolen;
     e.stolen = (e.stolen ?? 0) + stolen;
     fx.push({ target: 'player', text: `-${stolen} gold`, kind: 'info' });
   }
-  if (m.spikes) e.spikes = (e.spikes ?? 0) + m.spikes;
+  if (m.spikes) (e.spikes = (e.spikes ?? 0) + m.spikes), note('enemy', `+${m.spikes} spikes`);
   // Shred wipes the block that is left after the first hit, so later hits land in full.
   let shredded = 0;
   const shred = () => {
@@ -863,6 +887,7 @@ export function endTurn(run: Run): Fx[] {
     b.blk = 0;
   };
   if (m.shred && !m.atk) shred();
+  if (m.str || m.blk || m.heal || m.weak || m.dim || m.frail || m.steal || m.spikes || m.shred) beat('move', fx);
   if (m.atk || m.pierce) {
     const per = m.atk ? Math.ceil((atkOf(m, e.str - (m.str ?? 0)) * (100 - cut)) / 100) : 0;
     const hits = m.atk ? (m.hits ?? 1) : 0;
@@ -873,19 +898,23 @@ export function endTurn(run: Run): Fx[] {
       const d = per - absorbed;
       run.hp = Math.max(0, run.hp - d);
       taken += d;
+      note('player', d ? `-${d}` : 'blocked', d ? 'dmg' : 'info');
       if (d && has(run, 'thorn-bracer')) hitEnemy(run, 4, fx);
       if (m.shred && i === 0) shred();
+      beat('hit', fx);
     }
     if (m.pierce) {
       run.hp = Math.max(0, run.hp - m.pierce);
       taken += m.pierce;
+      note('player', `-${m.pierce}`, 'dmg');
       if (has(run, 'thorn-bracer')) hitEnemy(run, 4, fx);
+      beat('pierce', fx);
     }
-    fx.push({ target: 'player', text: taken ? `-${taken}` : 'blocked', kind: taken ? 'dmg' : 'info' });
     const leeched = m.leech ? Math.min(taken, e.max - e.hp) : 0;
     if (leeched) {
       e.hp += leeched;
       fx.push({ target: 'enemy', text: `+${leeched}`, kind: 'heal' });
+      beat('leech', fx);
     }
     const total = per * hits + (m.pierce ?? 0);
     const bits = [per ? `${per}${hits > 1 ? ` × ${hits}` : ''}` : '', m.pierce ? `pierce ${m.pierce}` : '', shredded ? `shreds your last ${shredded} block` : '', cut && per ? `${cut}% off from Scale Mail` : ''].filter(Boolean);
@@ -1535,6 +1564,10 @@ export interface Stats {
   goals?: string[];
   /** Enemy ids beaten at least once (meta.ts naturalist goal). */
   beaten?: string[];
+  /** Chapters whose boss was beaten in a story run: the ones endless mode may visit (meta.ts chaptersBeaten). */
+  beatenChapters?: ChapterId[];
+  /** The tips in the first fight were read or closed. Profiles that had played before them count as having seen them. */
+  tipsSeen?: boolean;
   /** How many chapters are open in story mode (the first ones in CHAPTERS). */
   chapters?: number;
   /** The spice level, backpack and chapter picked last time, offered again. */

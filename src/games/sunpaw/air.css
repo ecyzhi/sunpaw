@@ -1,0 +1,125 @@
+/* What drifts through the scenes (Air.tsx). Only transform and opacity move, so it stays
+   cheap on phones. --x and --y are a place in the window, --s a size and --t a pace, 0 to 1. */
+.ld-air {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ld-air i {
+  position: absolute;
+  left: calc(var(--x) * 100%);
+}
+.ld-bit-fly {
+  top: calc(16% + var(--y) * 48%);
+  width: calc(4px + var(--s) * 3px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe9a0;
+  box-shadow: 0 0 8px 3px rgba(255, 205, 90, 0.65), 0 0 22px 8px rgba(255, 180, 60, 0.25);
+  opacity: 0;
+  animation: ld-fly calc(7s + var(--t) * 6s) ease-in-out calc(var(--t) * -13s) infinite;
+}
+.ld-bit-leaf,
+.ld-bit-petal {
+  top: -20px;
+  width: calc(9px + var(--s) * 6px);
+  aspect-ratio: 1.5;
+  border-radius: 90% 0;
+  background: #a5642a;
+  opacity: 0.75;
+  animation: ld-fall calc(13s + var(--t) * 9s) linear calc(var(--t) * -22s) infinite;
+}
+.ld-bit-leaf:nth-child(2n) {
+  background: #6f7a34;
+}
+.ld-bit-petal {
+  background: #e0793f;
+}
+.ld-bit-drip {
+  top: 12%;
+  width: 3px;
+  height: 13px;
+  border-radius: 50% 50% 50% 50% / 75% 75% 25% 25%;
+  background: linear-gradient(rgba(170, 225, 230, 0.2), rgba(190, 240, 245, 0.85));
+  opacity: 0;
+  animation: ld-drip calc(5s + var(--t) * 5s) ease-in calc(var(--t) * -9s) infinite;
+}
+.ld-bit-spray {
+  top: calc(30% + var(--y) * 30%);
+  width: calc(3px + var(--s) * 4px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(225, 245, 255, 0.85);
+  opacity: 0;
+  animation: ld-spray calc(4s + var(--t) * 4s) ease-out calc(var(--t) * -8s) infinite;
+}
+.ld-air .ld-bit-mist {
+  left: calc(var(--x) * 100% - 60vmax);
+  top: calc(34% + var(--y) * 14%);
+  width: 90vmax;
+  height: 26vmax;
+  background: radial-gradient(closest-side, rgba(170, 205, 205, 0.17), rgba(150, 190, 195, 0.07) 60%, transparent);
+  animation: ld-mist calc(22s + var(--t) * 14s) ease-in-out calc(var(--t) * -30s) infinite alternate;
+}
+@keyframes ld-fly {
+  0%, 100% { transform: translate(0, 0); opacity: 0; }
+  18% { opacity: 0.95; }
+  34% { transform: translate(26px, -34px); opacity: 0.35; }
+  52% { transform: translate(-14px, -58px); opacity: 1; }
+  80% { transform: translate(-38px, -22px); opacity: 0.5; }
+}
+@keyframes ld-fall {
+  from { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(34px, 27dvh) rotate(140deg); }
+  50% { transform: translate(-12px, 54dvh) rotate(250deg); }
+  75% { transform: translate(30px, 81dvh) rotate(420deg); }
+  to { transform: translate(0, 108dvh) rotate(560deg); }
+}
+@keyframes ld-drip {
+  0%, 62% { transform: translateY(0) scaleY(0.3); opacity: 0; }
+  72% { transform: translateY(0) scaleY(0.8); opacity: 0.9; }
+  96% { transform: translateY(46dvh); opacity: 0.8; }
+  100% { transform: translateY(48dvh) scale(2.4, 0.3); opacity: 0; }
+}
+@keyframes ld-spray {
+  0% { transform: translate(0, 24px); opacity: 0; }
+  25% { opacity: 0.8; }
+  100% { transform: translate(32px, -46px) scale(0.4); opacity: 0; }
+}
+@keyframes ld-mist {
+  from { transform: translateX(-12vmax); }
+  to { transform: translateX(26vmax); }
+}
+
+/* tufts of felt off a big hit */
+.ld-fluff {
+  position: absolute;
+  z-index: 3;
+  left: var(--x);
+  top: calc(var(--foot) - var(--fs) * 0.45);
+  pointer-events: none;
+}
+.ld-fluff i {
+  position: absolute;
+  width: calc(8px + var(--s) * 12px);
+  aspect-ratio: 1.2;
+  margin: -6px;
+  border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+  background: radial-gradient(circle at 35% 30%, #fff6e2, #d9c39c 75%);
+  box-shadow: 0 0 3px rgba(255, 245, 220, 0.6);
+  opacity: 0;
+  animation: ld-tuft calc(0.55s + var(--s) * 0.4s) cubic-bezier(0.1, 0.75, 0.35, 1) forwards;
+}
+@keyframes ld-tuft {
+  0% { transform: rotate(var(--a)) translateX(10px) scale(0.5); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(calc(var(--fs) * 0.62 * var(--d))) rotate(200deg) scale(0.8); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-air,
+  .ld-fluff {
+    display: none;
+  }
+}

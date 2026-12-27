@@ -13,6 +13,9 @@
 // Browsers start audio only after a tap or key press, so nothing is created
 // until the first one (see `unlock`).
 
+import type { ChapterId } from './data';
+import { THEMES, type Theme, type Voice } from './music';
+
 export interface SoundSettings {
   /** 0..1 */
   sfx: number;
@@ -229,13 +232,27 @@ export type Sfx =
   | 'relic'
   | 'step'
   | 'encounter'
+  | 'boss'
+  | 'count'
+  | 'mult'
+  | 'guard'
+  | 'weak'
+  | 'frail'
+  | 'dim'
+  | 'bleed'
+  | 'steal'
+  | 'spikes'
+  | 'growl'
+  | 'pierce'
+  | 'leech'
   | 'victory'
   | 'won'
   | 'lost';
 
 /**
  * Play a sound. `level` is how strong the moment is, 0..1: for `hand` it is how
- * good the poker hand is, and sets how many notes the chime has.
+ * good the poker hand is, and sets how many notes the chime has; for `count` it is
+ * how far up the scale the note is, in steps.
  */
 export function sfx(name: Sfx, level = 0, delay = 0) {
   if (!live() || settings.sfx <= 0) return;
@@ -307,6 +324,59 @@ export function sfx(name: Sfx, level = 0, delay = 0) {
       tone(hz(57), 0.45, { type: 'triangle', gain: 0.08, at: at + 0.12 });
       tone(hz(60), 0.45, { type: 'triangle', gain: 0.08, at: at + 0.24 });
       break;
+    case 'boss':
+      // A low drum roll into a dark chord.
+      duck(1.8, 0.15);
+      for (let i = 0; i < 6; i++) tone(70, 0.22, { type: 'sine', gain: 0.18 + i * 0.05, slideTo: 42, at: at + i * 0.1 });
+      noise(0.7, { type: 'lowpass', freq: 200, freqTo: 1400, gain: 0.12, attack: 0.5, at });
+      [45, 52, 57, 60].forEach((m) => tone(hz(m), 1.3, { type: 'sawtooth', gain: 0.06, attack: 0.02, lp: 900, at: at + 0.66 }));
+      tone(55, 0.9, { type: 'sine', gain: 0.45, slideTo: 36, at: at + 0.66 });
+      break;
+    case 'count':
+      tone(penta(level), 0.22, { type: 'triangle', gain: 0.15, at });
+      tone(penta(level) * 2, 0.12, { type: 'sine', gain: 0.04, at });
+      noise(0.03, { type: 'bandpass', freq: 1800, gain: 0.06, at });
+      break;
+    case 'mult':
+      [0, 2, 4].forEach((s) => tone(penta(s + 5), 0.3, { type: 'triangle', gain: 0.07, at }));
+      tone(130, 0.14, { type: 'sine', gain: 0.22, slideTo: 80, at });
+      break;
+    case 'guard':
+      tone(210 * jitter(0.03), 0.2, { type: 'triangle', gain: 0.16, slideTo: 260, at });
+      noise(0.1, { type: 'bandpass', freq: 700, q: 2, gain: 0.1, at });
+      break;
+    case 'weak':
+      tone(420, 0.4, { type: 'triangle', gain: 0.13, slideTo: 170, at });
+      break;
+    case 'frail':
+      [0, 0.06, 0.1].forEach((d, i) => tone((1500 - i * 260) * jitter(0.05), 0.09, { type: 'triangle', gain: 0.08, at: at + d }));
+      noise(0.16, { type: 'highpass', freq: 3500, gain: 0.06, at });
+      break;
+    case 'dim':
+      tone(330, 0.55, { type: 'sine', gain: 0.12, slideTo: 110, lp: 700, at });
+      noise(0.45, { type: 'lowpass', freq: 900, freqTo: 150, gain: 0.12, attack: 0.05, at });
+      break;
+    case 'bleed':
+      [0, 0.09].forEach((d) => tone(620 * jitter(0.08), 0.1, { type: 'sine', gain: 0.14, slideTo: 240, at: at + d }));
+      break;
+    case 'steal':
+      [1319, 1175, 988, 784].forEach((f, i) => tone(f, 0.08, { type: 'square', gain: 0.07, lp: 4000, at: at + i * 0.05 }));
+      break;
+    case 'spikes':
+      [0, 1, 2].forEach((i) => tone(900 + i * 350, 0.07, { type: 'sawtooth', gain: 0.1, lp: 5000, at: at + i * 0.045 }));
+      break;
+    case 'growl':
+      tone(95 * jitter(0.05), 0.4, { type: 'sawtooth', gain: 0.16, slideTo: 140, lp: 500, at });
+      break;
+    case 'pierce':
+      noise(0.09, { type: 'bandpass', freq: 5200, freqTo: 2200, q: 3, gain: 0.2, at });
+      tone(1700, 0.12, { type: 'sawtooth', gain: 0.05, slideTo: 500, lp: 4500, at });
+      tone(120, 0.2, { type: 'sine', gain: 0.3, slideTo: 50, at });
+      break;
+    case 'leech':
+      tone(260, 0.3, { type: 'sine', gain: 0.14, slideTo: 520, at });
+      tone(390, 0.3, { type: 'sine', gain: 0.08, slideTo: 780, at: at + 0.05 });
+      break;
     case 'victory':
       duck(1.2);
       [0, 4, 7, 12].forEach((s, i) => tone(hz(72 + s), 0.45, { type: 'triangle', gain: 0.13, at: at + i * 0.1 }));
@@ -323,36 +393,22 @@ export function sfx(name: Sfx, level = 0, delay = 0) {
   }
 }
 
-/* ---------- music ---------- */
+/* ---------- music: one theme per chapter (music.ts) ---------- */
 
 export type Mood = 'off' | 'calm' | 'battle' | 'boss';
 
-const BPM = 92;
-const BEAT = 60 / BPM;
-/** Chords as midi roots + intervals, one per bar. */
-const CALM: number[][] = [
-  [60, 64, 67], // C
-  [57, 60, 64], // Am
-  [53, 57, 60], // F
-  [55, 59, 62], // G
-];
-const BOSS: number[][] = [
-  [57, 60, 64], // Am
-  [53, 57, 60], // F
-  [50, 53, 57], // Dm
-  [52, 56, 59], // E
-];
-
 let mood: Mood = 'off';
-/** The mood actually playing: changes only on a bar line. */
-let playing: Mood = 'off';
+let theme: Theme = THEMES.sewer;
+/** What is actually playing: changes only on a bar line. */
+let playing: { mood: Mood; theme: Theme } = { mood, theme };
 let timer: number | null = null;
 let nextBeat = 0;
 let beat = 0;
 
-/** Set what kind of music plays. Changes land on the next bar. */
-export function setMood(m: Mood) {
+/** Set what kind of music plays, and which chapter's. Changes land on the next bar. */
+export function setMood(m: Mood, chapter: ChapterId) {
   mood = m;
+  theme = THEMES[chapter];
 }
 
 function startScheduler() {
@@ -367,47 +423,136 @@ function schedule() {
   // After a long stall, start again from now rather than catching up.
   if (nextBeat < c.currentTime - 0.2) nextBeat = c.currentTime + 0.05;
   while (nextBeat < c.currentTime + 0.15) {
-    if (beat % 4 === 0) playing = mood;
-    if (playing !== 'off' && !settings.muted && settings.music > 0) playBeat(beat, nextBeat - c.currentTime);
+    if (beat % playing.theme.beats === 0 && (playing.mood !== mood || playing.theme !== theme)) {
+      playing = { mood, theme };
+      beat = 0; // a new piece starts from its first bar
+    }
+    if (playing.mood !== 'off' && !settings.muted && settings.music > 0) playBeat(beat, nextBeat - c.currentTime);
     beat++;
-    nextBeat += BEAT;
+    nextBeat += beatLength(playing);
   }
 }
 
-/** A small seeded pattern so the melody varies bar to bar but repeats every 8 bars. */
-const melodyHit = (bar: number, slot: number) => ((bar % 8) * 7 + slot * 13) % 5;
+/** Fights move a little faster than walking about, and bosses faster still. */
+const beatLength = (p: { mood: Mood; theme: Theme }) => 60 / (p.theme.bpm * (p.mood === 'boss' ? 1.16 : p.mood === 'battle' ? 1.08 : 1));
+
+/** Pitch of a scale step: 0 is the root, 7 the root an octave up, negative steps go below it. */
+const degree = (t: Theme, step: number, octave = 0) => hz(t.root + t.scale[((step % 7) + 7) % 7] + 12 * (Math.floor(step / 7) + octave));
+
+function playVoice(v: Voice, f: number, dur: number, gain: number, at: number) {
+  const bus = musicBus;
+  switch (v) {
+    case 'musicbox':
+      tone(f, 0.7, { type: 'sine', gain: gain * 0.9, at, bus });
+      tone(f * 2, 0.3, { type: 'sine', gain: gain * 0.25, at, bus });
+      break;
+    case 'drip':
+      // A plucked note with two echoes, as if down a long pipe.
+      [1, 0.4, 0.16].forEach((k, i) => tone(f, 0.3, { type: 'triangle', gain: gain * k, lp: 2400 - i * 700, at: at + i * 0.21, bus }));
+      break;
+    case 'accordion':
+      tone(f, dur * 0.95, { type: 'sawtooth', gain: gain * 0.4, attack: 0.04, lp: 1700, at, bus });
+      tone(f * 1.006, dur * 0.95, { type: 'sawtooth', gain: gain * 0.35, attack: 0.05, lp: 1500, at, bus });
+      break;
+    case 'marimba':
+      tone(f, 0.38, { type: 'sine', gain: gain * 1.2, attack: 0.002, at, bus });
+      tone(f * 4, 0.09, { type: 'sine', gain: gain * 0.3, attack: 0.002, at, bus });
+      break;
+    case 'flute':
+      tone(f, dur, { type: 'sine', gain: gain * 0.95, attack: 0.07, at, bus });
+      tone(f * 2, dur * 0.8, { type: 'triangle', gain: gain * 0.12, attack: 0.09, at, bus });
+      noise(Math.min(0.25, dur), { type: 'bandpass', freq: f * 2, q: 6, gain: gain * 0.25, attack: 0.04, at, bus });
+      break;
+  }
+}
 
 function playBeat(n: number, at: number) {
   const bus = musicBus;
-  const bar = Math.floor(n / 4);
-  const b = n % 4;
-  const prog = playing === 'boss' ? BOSS : CALM;
-  const chord = prog[bar % prog.length];
-  const fight = playing === 'battle' || playing === 'boss';
+  const { mood: m, theme: t } = playing;
+  const len = beatLength(playing);
+  const boss = m === 'boss';
+  const fight = boss || m === 'battle';
+  const bar = Math.floor(n / t.beats);
+  const b = n % t.beats;
+  const chords = boss ? t.bossChords : t.chords;
+  const root = chords[bar % chords.length];
 
   // Soft pad, held for the bar.
   if (b === 0) {
-    for (const m of chord) {
-      tone(hz(m), BEAT * 4, { type: 'triangle', gain: 0.035, attack: 0.4, lp: 1200, at, bus });
-      tone(hz(m) * 1.004, BEAT * 4, { type: 'sine', gain: 0.025, attack: 0.5, at, bus });
+    for (const step of [root, root + 2, root + 4]) {
+      const f = degree(t, step);
+      tone(f, len * t.beats, { type: 'triangle', gain: 0.03, attack: 0.35, lp: boss ? 800 : 1200, at, bus });
+      tone(f * 1.004, len * t.beats, { type: 'sine', gain: 0.02, attack: 0.45, at, bus });
     }
   }
 
-  // Music box melody on eighth notes, from the chord's tones an octave or two up.
+  // The tune, in eighth notes. A note lasts until the next one.
+  const tune = boss ? t.bossTune : t.tune;
+  const line = tune[bar % tune.length];
   for (let half = 0; half < 2; half++) {
     const slot = b * 2 + half;
-    const h = melodyHit(bar, slot);
-    if (h >= (fight ? 2 : 3)) continue; // rests
-    const pick = chord[(slot + bar) % 3] + (h === 0 ? 24 : 12);
-    const t = at + half * (BEAT / 2);
-    tone(hz(pick), 0.6, { type: 'sine', gain: 0.05, at: t, bus });
-    tone(hz(pick) * 2, 0.25, { type: 'sine', gain: 0.012, at: t, bus });
+    const step = line[slot];
+    if (step == null) continue;
+    let hold = 1;
+    while (slot + hold < line.length && line[slot + hold] == null) hold++;
+    playVoice(t.lead, degree(t, step, t.octave), (hold * len) / 2, boss ? 0.055 : 0.05, at + (half * len) / 2);
   }
 
-  if (!fight) return;
-  // Fights add a bass pulse and light percussion on top.
-  tone(hz(chord[0] - 24), BEAT * 0.9, { type: 'triangle', gain: 0.12, lp: 600, at, bus });
-  if (b === 0 || b === 2) tone(120, 0.18, { type: 'sine', gain: 0.22, slideTo: 45, at, bus });
-  noise(0.04, { type: 'highpass', freq: 6000, gain: 0.03, at: at + BEAT / 2, bus });
-  if (playing === 'boss' && (b === 1 || b === 3)) noise(0.1, { type: 'bandpass', freq: 1800, q: 0.8, gain: 0.06, at, bus });
+  if (!fight) {
+    // Walking about: one soft low note a bar, and now and then a sound of the place.
+    if (b === 0) tone(degree(t, root, -1), len * 1.6, { type: 'sine', gain: 0.05, attack: 0.03, at, bus });
+    if (b === t.beats - 1 && bar % 4 === 3) ambience(t.place, at);
+    return;
+  }
+
+  // Fights add a bass line and percussion.
+  tone(degree(t, root + (b % 2 && !boss ? 4 : 0), -2), len * 0.9, { type: 'triangle', gain: 0.12, lp: 600, at, bus });
+  if (boss) tone(degree(t, root, -2), len * 0.4, { type: 'triangle', gain: 0.08, lp: 500, at: at + len / 2, bus });
+  const waltz = t.beats === 3;
+  if (b === 0 || (!waltz && b === 2)) tone(120, 0.18, { type: 'sine', gain: 0.22, slideTo: 45, at, bus });
+  switch (t.kit) {
+    case 'shaker':
+      noise(0.04, { type: 'highpass', freq: 6000, gain: 0.03, at: at + len / 2, bus });
+      break;
+    case 'pipes':
+      if (b % 2) tone(1250, 0.12, { type: 'triangle', gain: 0.03, at, bus });
+      noise(0.04, { type: 'highpass', freq: 6000, gain: 0.025, at: at + len / 2, bus });
+      break;
+    case 'waves':
+      if (b === 0) noise(len * 2.4, { type: 'lowpass', freq: 400, freqTo: 1500, gain: 0.045, attack: len, at, bus });
+      if (b > 0) noise(0.05, { type: 'highpass', freq: 5000, gain: 0.03, at, bus });
+      break;
+    case 'bongos':
+      tone(b % 2 ? 330 : 240, 0.1, { type: 'sine', gain: 0.1, slideTo: b % 2 ? 250 : 180, at: at + len / 2, bus });
+      if (b === 3) tone(390, 0.08, { type: 'sine', gain: 0.08, slideTo: 300, at: at + len * 0.75, bus });
+      break;
+    case 'wood':
+      if (b !== 0) tone(b === 2 ? 620 : 780, 0.05, { type: 'triangle', gain: 0.06, at, bus });
+      if (b === 1) tone(780, 0.05, { type: 'triangle', gain: 0.04, at: at + len / 2, bus });
+      break;
+  }
+  if (boss && b === (waltz ? 2 : 1)) noise(0.1, { type: 'bandpass', freq: 1800, q: 0.8, gain: 0.06, at, bus });
+  if (boss && !waltz && b === 3) noise(0.1, { type: 'bandpass', freq: 1800, q: 0.8, gain: 0.06, at, bus });
+}
+
+/** A small sound of the place, between phrases. */
+function ambience(place: Theme['place'], at: number) {
+  const bus = musicBus;
+  switch (place) {
+    case 'crickets':
+      for (let i = 0; i < 5; i++) tone(4300, 0.04, { type: 'sine', gain: 0.012, at: at + i * 0.07, bus });
+      break;
+    case 'drops':
+      [0, 0.23, 0.46].forEach((d, i) => tone(900, 0.12, { type: 'sine', gain: 0.05 / (i * 2 + 1), slideTo: 1500, at: at + d, bus }));
+      break;
+    case 'surf':
+      noise(2.6, { type: 'lowpass', freq: 300, freqTo: 1200, gain: 0.05, attack: 1.2, at, bus });
+      break;
+    case 'birds':
+      [0, 0.12, 0.3].forEach((d) => tone(2100 * jitter(0.05), 0.09, { type: 'sine', gain: 0.018, slideTo: 2900, at: at + d, bus }));
+      break;
+    case 'frogs':
+      [0, 0.16].forEach((d) => tone(190, 0.12, { type: 'square', gain: 0.03, slideTo: 260, lp: 700, at: at + d, bus }));
+      break;
+  }
 }

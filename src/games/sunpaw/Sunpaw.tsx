@@ -592,8 +592,8 @@ function Tags({ run, left, fighting, onDeck, onMenu }: { run: Run; left?: number
 }
 
 /** A room: its own picture behind, and what you can do there in front. */
-function RoomFrame({ art, title, sub, guest, beru = true, children }: { art: RoomArt; title: string; sub?: ReactNode; guest?: string; beru?: boolean; children: ReactNode }) {
-  const src = ROOMS[art];
+function RoomFrame({ run, art, title, sub, guest, beru = true, children }: { run: Run; art: RoomArt; title: string; sub?: ReactNode; guest?: string; beru?: boolean; children: ReactNode }) {
+  const src = ROOMS[`${chapterOf(run).id}-${art}`] ?? ROOMS[art];
   return (
     <div className={`ld-roomx ld-room-${art}`}>
       <div className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined} aria-hidden="true">
@@ -1931,6 +1931,7 @@ function RewardView({ run, act }: { run: Run; act: Act }) {
   const pickedCard = picked === null ? null : rw.cards[picked];
   return (
     <RoomFrame
+      run={run}
       art="reward"
       title={rw.nextDepth ? chapterOf(run).wonTitle : 'You win!'}
       sub={
@@ -2007,7 +2008,7 @@ const Price = ({ n, label }: { n: number; label: string }) => (
 function ShopView({ run, act, onRemove }: { run: Run; act: Act; onRemove: () => void }) {
   const s = run.shop!;
   return (
-    <RoomFrame art="shop" title="Raccoon Peddler" guest="raccoon" beru={false} sub={<>“Shiny things, fresh off the road. Everything’s for sale.”</>}>
+    <RoomFrame run={run} art="shop" title="Raccoon Peddler" guest="raccoon" beru={false} sub={<>“Shiny things, fresh off the road. Everything’s for sale.”</>}>
       <h3>Cards</h3>
       <div className="ld-picks">
         {s.items.map((it, i) =>
@@ -2095,7 +2096,7 @@ function CampView({ run, act, onSharpen }: { run: Run; act: Act; onSharpen: () =
   const need = c.done ? 0 : kingCards(run);
   const togglePick = (id: number) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < need ? [...picked, id] : picked);
   return (
-    <RoomFrame art="camp" title="Nap spot" guest={king?.id} sub={king ? `${king.text} Choose one.` : 'A dry, warm corner, just right for a small bear. Choose one.'}>
+    <RoomFrame run={run} art="camp" title="Nap spot" guest={king?.id} sub={king ? `${king.text} Choose one.` : 'A dry, warm corner, just right for a small bear. Choose one.'}>
       {!c.done ? (
         <div className="ld-choices">
           <button type="button" className="ld-choice" onClick={() => act(rest)} disabled={run.hp >= run.max}>
@@ -2165,7 +2166,7 @@ function EventView({ run, act }: { run: Run; act: Act }) {
   const ev = run.event!;
   const def = EVENTS.find((e) => e.id === ev.id)!;
   return (
-    <RoomFrame art="event" title={def.name} sub={def.text} guest={def.guest}>
+    <RoomFrame run={run} art="event" title={def.name} sub={def.text} guest={def.guest}>
       {!ev.result ? (
         <div className="ld-choices">
           {def.options.map((o, i) => (
@@ -2192,7 +2193,7 @@ function EventView({ run, act }: { run: Run; act: Act }) {
 function TreasureView({ run, act }: { run: Run; act: Act }) {
   const t = run.treasure!;
   return (
-    <RoomFrame art="treasure" title="Honey pot" sub="An old chest, its lock long rusted through.">
+    <RoomFrame run={run} art="treasure" title="Honey pot" sub="An old chest, its lock long rusted through.">
       {t.relic ? (
         <RelicCard id={t.relic}>
           <button type="button" className="ld-btn ld-pri" disabled={t.taken} onClick={() => act((r) => { takeRelic(r, t.relic!); r.treasure!.taken = true; })}>
@@ -2381,6 +2382,7 @@ function EndView({ run, stats, onNew, onTitle }: { run: Run; stats: Stats; onNew
   const nextSpice = won && spice + 1 === spiceUnlocked(stats) ? spice + 1 : 0;
   return (
     <RoomFrame
+      run={run}
       art={won ? 'won' : 'over'}
       beru={won}
       title={won ? chapter.wonTitle : 'Time for a long nap'}

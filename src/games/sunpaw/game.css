@@ -798,6 +798,25 @@ button.ld-tag:active {
   --lamp: 76%;
   left: calc(50% - var(--scene-w) * 0.155);
 }
+/* the Kraken is beaten: Beru sits in the little boat, cut along the boat's near rim so its side covers his legs */
+.ld-ch-sea .ld-room-won .ld-guest-beru {
+  --feet-y: 0.7;
+  left: calc(50% - var(--scene-w) * 0.098);
+  top: calc(var(--scene-h) * var(--feet-y) - var(--size) * var(--feet));
+  --rim: calc(var(--feet) * 100%);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(var(--rim) - 27.3%),
+    88.7% calc(var(--rim) - 27.3%),
+    73.2% calc(var(--rim) - 28.5%),
+    57.7% calc(var(--rim) - 31.9%),
+    42.1% calc(var(--rim) - 37.4%),
+    29.7% calc(var(--rim) - 44.4%),
+    22% calc(var(--rim) - 51.3%),
+    0% calc(var(--rim) - 62%)
+  );
+}
 .ld-guest::before {
   content: '';
   position: absolute;

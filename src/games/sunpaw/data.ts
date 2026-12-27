@@ -106,6 +106,8 @@ export const RELICS: RelicDef[] = [
   { id: 'paper-boat', name: 'Paper Boat', text: 'Rune cards add +1 multiplier when they score.', rarity: 'uncommon', icon: 'boat' },
   { id: 'bee-friend', name: 'Bee Friend', text: 'Enemies start each fight with 5 bleed. Thorn cards give 5 bleed instead of 3.', rarity: 'uncommon', icon: 'bee' },
   { id: 'last-cookie', name: 'Last Cookie', text: 'The last hand you play each turn scores ×1.5.', rarity: 'rare', icon: 'cookie' },
+  { id: 'captain-hat', name: 'Captain’s Hat', text: 'Every hand after the first each turn gets +3 multiplier.', rarity: 'uncommon', icon: 'hat', unlock: 'captain' },
+  { id: 'honeycomb', name: 'Honeycomb', text: '+2 multiplier when all five cards you play score.', rarity: 'uncommon', icon: 'comb', unlock: 'hornet' },
   { id: 'patchwork', name: 'Patchwork Quilt', text: '+1 multiplier for each different suit among the scoring cards.', rarity: 'uncommon', icon: 'quilt', unlock: 'naturalist' },
   { id: 'bear-hug', name: 'Bear Hug', text: 'When you end your turn, deal damage equal to half your block.', rarity: 'rare', icon: 'hug', unlock: 'naturalist' },
   // Gifts from the nap spot kings (KINGS below).
@@ -185,10 +187,10 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'night-bats', name: 'Vampire Bats', hp: 340, tier: 'normal', text: 'Every nibble that gets through heals them. Block keeps them hungry.', moves: [{ atk: 7, hits: 4, leech: true }, { weak: 2, blk: 24 }, { atk: 8, hits: 4, leech: true }] },
   { id: 'old-tortoise', name: 'Grandpa Tortoise', hp: 620, tier: 'normal', from: 7, text: 'Older, slower, crankier. Only lives deep in the pipes.', moves: [{ blk: 50, str: 1 }, { atk: 18, hits: 2 }, { shred: 1, atk: 16, hits: 2 }] },
   { id: 'crow-bandit', name: 'Crow Bandit', hp: 800, tier: 'elite', text: 'Elite. Steals gold, grows sharp feathers and pecks through your block.', moves: [{ steal: 20, atk: 18 }, { atk: 9, hits: 4 }, { blk: 50, spikes: 4 }, { steal: 20, pierce: 14 }] },
-  { id: 'honey-badger', name: 'Honey Badger', hp: 880, tier: 'elite', from: 7, text: 'Elite. Fearless, and every bite that lands patches it up.', moves: [{ atk: 24, leech: true }, { str: 3, blk: 50 }, { atk: 12, hits: 3 }, { shred: 1, atk: 18, hits: 2 }] },
-  { id: 'toad-queen', name: 'Toad Queen', hp: 780, tier: 'elite', text: 'Elite. Sits on her lily throne and grows warts that sting.', moves: [{ blk: 60, heal: 40 }, { atk: 16, hits: 2, weak: 1 }, { atk: 44, spikes: 2 }] },
+  { id: 'honey-badger', name: 'Honey Badger', hp: 800, tier: 'elite', from: 7, text: 'Elite. Fearless, and every bite that lands patches it up.', moves: [{ atk: 24, leech: true }, { str: 2, blk: 50 }, { atk: 12, hits: 3 }, { shred: 1, atk: 18, hits: 2 }] },
+  { id: 'toad-queen', name: 'Toad Queen', hp: 700, tier: 'elite', text: 'Elite. Sits on her lily throne and grows warts that sting.', moves: [{ blk: 60, heal: 30 }, { atk: 15, hits: 2, weak: 1 }, { atk: 38, spikes: 2 }] },
   { id: 'sewer-wraith', name: 'Lonely Wraith', hp: 720, tier: 'elite', event: true, text: 'As tough as an elite. It only wants to be scary, and it is very good at it.', moves: [{ dim: 1, atk: 22 }, { atk: 11, hits: 3 }, { blk: 55, frail: 2 }, { weak: 1, atk: 16, pierce: 10 }] },
-  { id: 'hollow-king', name: 'The Rat King', hp: 1660, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 22, pierce: 10 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
+  { id: 'hollow-king', name: 'The Rat King', hp: 1560, tier: 'boss', text: 'Boss. He stole the town’s honey and hid it at the bottom of the sewers.', moves: [{ atk: 36, blk: 42 }, { atk: 16, hits: 3, frail: 1 }, { str: 1, blk: 90 }, { shred: 1, atk: 22, pierce: 10 }, { weak: 2, dim: 1, atk: 14, pierce: 10 }] },
   // The Stolen Honey: forest and city.
   { id: 'rat-scout', name: 'Rat Scout', hp: 250, tier: 'easy', chapter: 'city', text: 'Spots you a mile off and points out your weak side.', moves: [{ weak: 1, atk: 14 }, { atk: 24 }, { atk: 11, hits: 2 }] },
   { id: 'acorn-squirrel', name: 'Acorn Squirrel', hp: 240, tier: 'easy', chapter: 'city', text: 'Throws acorns first and asks questions later.', moves: [{ atk: 8, hits: 3 }, { str: 1, blk: 20 }, { atk: 9, hits: 3 }] },
@@ -209,8 +211,8 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'hermit-crab', name: 'Hermit Crab', hp: 500, tier: 'normal', chapter: 'sea', text: 'Very shy, very stubborn, and its house comes too.', moves: [{ blk: 70 }, { atk: 30, blk: 20 }, { atk: 34, heal: 20 }] },
   { id: 'moray-eel', name: 'Moray Eel', hp: 420, tier: 'normal', chapter: 'sea', text: 'Bites, holds on and feels much better for it.', moves: [{ atk: 24, leech: true }, { frail: 2, blk: 30 }, { atk: 13, hits: 2, leech: true }] },
   { id: 'pirate-pelican', name: 'Pirate Pelican', hp: 780, tier: 'elite', chapter: 'sea', text: 'Elite. Your gold goes in the bag. Win to get it back.', moves: [{ steal: 25, atk: 20 }, { atk: 12, hits: 3 }, { blk: 60, str: 1 }, { shred: 1, atk: 34 }] },
-  { id: 'hammer-shark', name: 'Hammerhead', hp: 850, tier: 'elite', chapter: 'sea', text: 'Elite. Smells honey from miles away and swings its whole head at you.', moves: [{ atk: 38 }, { shred: 1, atk: 16, hits: 2 }, { blk: 50, str: 2 }] },
-  { id: 'old-kraken', name: 'Old Kraken', hp: 1700, tier: 'boss', chapter: 'sea', text: 'Boss. Eight arms, one crown and no patience for visitors.', moves: [{ atk: 10, hits: 4 }, { dim: 1, blk: 80 }, { atk: 40, frail: 1 }, { str: 1, atk: 9, hits: 4 }, { weak: 2, atk: 16, pierce: 12 }] },
+  { id: 'hammer-shark', name: 'Hammerhead', hp: 800, tier: 'elite', chapter: 'sea', text: 'Elite. Smells honey from miles away and swings its whole head at you.', moves: [{ atk: 38 }, { shred: 1, atk: 16, hits: 2 }, { blk: 50, str: 2 }] },
+  { id: 'old-kraken', name: 'Old Kraken', hp: 1620, tier: 'boss', chapter: 'sea', text: 'Boss. Eight arms, one crown and no patience for visitors.', moves: [{ atk: 10, hits: 4 }, { dim: 1, blk: 80 }, { atk: 40, frail: 1 }, { str: 1, atk: 9, hits: 4 }, { weak: 2, atk: 16, pierce: 12 }] },
   // The Lantern Island: jungle and ruins.
   { id: 'hornet-guards', name: 'Hornet Guards', hp: 240, tier: 'easy', chapter: 'island', text: 'Three little spears, all pointing at you.', moves: [{ atk: 8, hits: 3 }, { pierce: 6, atk: 12 }, { atk: 9, hits: 3 }] },
   { id: 'chameleon', name: 'Chameleon', hp: 280, tier: 'easy', chapter: 'island', text: 'Now you see it, now you only feel the tongue.', moves: [{ dim: 1, blk: 26 }, { atk: 28 }, { atk: 26, weak: 1 }] },
@@ -315,6 +317,8 @@ export const BACKPACKS: BackpackDef[] = [
   { id: 'picnic', name: 'Picnic basket', text: 'The 40 cards, 3 of them with a random enhancement. A random common relic and 20 gold.', unlock: 'win' },
   { id: 'tidy', name: 'Tidy pouch', text: 'Only the 3s to 10s: 32 cards. No relic, 30 gold and 10 less max HP.', unlock: 'deep' },
   { id: 'shiny', name: 'Shiny satchel', text: 'The 40 cards, a random common relic and a random uncommon one, but no gold.', unlock: 'spice3' },
+  { id: 'sailor', name: 'Sailor’s sack', text: 'The 40 cards, 5 of them Moon. A random common relic and 20 gold.', unlock: 'kraken' },
+  { id: 'trunk', name: 'Mudjaw’s trunk', text: 'The 40 cards, a random rare relic and 30 gold, but 15 less max HP.', unlock: 'mudjaw' },
 ];
 
 /**

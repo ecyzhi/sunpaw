@@ -43,7 +43,7 @@ export function fighterBox(id: string) {
 export function Fighter({ id, label }: { id: string; label: string }) {
   if (!ART[id]) return null;
   return (
-    <span className="ld-fighter">
+    <span className={`ld-fighter${FLYING.has(id) ? ' ld-flier' : ''}`}>
       <span className="ld-lit" style={MASKS[id] ? ({ '--mask': `url("${MASKS[id]}")` } as CSSProperties) : undefined}>
         <img src={ART[id]} alt={label} width={384} height={384} draggable={false} decoding="async" />
       </span>

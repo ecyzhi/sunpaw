@@ -7,7 +7,8 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SKIP = new Set(['sw.js']);
+// The link preview picture is only for other sites to fetch.
+const SKIP = new Set(['sw.js', 'og.jpg']);
 
 async function walk(dir) {
   const out = [];

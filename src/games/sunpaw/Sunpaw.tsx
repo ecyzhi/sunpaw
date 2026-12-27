@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { BACKPACKS, CHAPTERS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, WRAITH, enemyById, kingById, relicById, type ChapterId, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
+import { BACKPACKS, CHAPTERS, ENEMIES, HANDS, MAX_SPICE, MODS, RELICS, SPICE, SUITS, WRAITH, chapterById, enemyById, kingById, relicById, type ChapterId, type EnemyTier, type Intent, type Mod, type Rarity, type Suit } from './data';
 import {
   EVENTS,
   FLOORS,
@@ -39,6 +39,7 @@ import {
   spiceOf,
   takeRelic,
   takeRewardCard,
+  type Beat,
   type Card,
   type Gain,
   type Fx,
@@ -52,8 +53,14 @@ import { Icon, iconPath } from './icons';
 import { artOf, EnemySprite, Fighter, fighterBox, PlayerSprite } from './sprites';
 import { faqs, steps } from './help';
 import { LOGO, RELIC_ART, ROOMS, UI, type RoomArt } from './ui-art';
-import { GOALS, backpackOpen, chaptersOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
-import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type SoundSettings } from './audio';
+import { GOALS, backpackOpen, chaptersBeaten, chaptersOpen, goalById, goalsDone, migrateProfile, progress, rewardsOf, spiceUnlocked, unlockedRelics } from './meta';
+import { applySoundSettings, loadSoundSettings, saveSoundSettings, setMood, sfx, unlock, type Sfx, type SoundSettings } from './audio';
+import { Air, Fluff } from './Air';
+import { BossIntro, INTRO_MS, Tip, useTip } from './FightExtras';
+import { SavePanel } from './SavePanel';
+import { arrive, guarded, hop, lunge, quake, reduceMotion, struck } from './juice';
+import { buzz, canBuzz, loadPrefs, savePrefs, type Prefs } from './prefs';
+import type { Progress as Saved } from './transfer';
 import '@fontsource/bagel-fat-one/latin-400.css';
 import './game.css';
 import './fight.css';
@@ -65,11 +72,30 @@ type Mode = 'story' | 'endless';
 type Toast = { key: number; title: string; body: string };
 
 const suitName = (s: string) => (s === 'wraith' ? WRAITH : SUITS.find((x) => x.id === s)!).name;
-const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One step of the enemy's turn as it is shown: the run as it was right then. */
+type Frame = { run: Run; kind: Beat; fx: Fx[]; key: number };
+/** How long each step stays up, in ms. */
+const FRAME_MS: Record<Beat, number> = { ready: 340, bleed: 400, hug: 440, move: 560, hit: 320, pierce: 380, leech: 380 };
+/** Quick fights show the same steps in this part of the time. */
+const QUICK = 0.4;
+/** A hit that takes this much of someone's health is a big one. */
+const BIG = 0.2;
+
+/** An endless run from before it kept its own chapters gets the ones beaten so far. */
+function withPool(run: Run | null, stats: Stats): Run | null {
+  if (!run || !isEndless(run) || run.pool) return run;
+  const beaten = chaptersBeaten(stats);
+  return { ...run, pool: beaten.length ? beaten : [chapterOf(run).id] };
+}
 
 export default function Sunpaw() {
-  const [run, setRun] = useState<Run | null>(() => loadRun());
   const [stats, setStats] = useState<Stats>(() => migrateProfile(loadStats()));
+  // The run as the rules have it and as it is saved. While the enemy's turn is shown step
+  // by step, the screen shows `frame` instead, a copy from part of the way through.
+  const [saved, setRun] = useState<Run | null>(() => withPool(loadRun(), stats));
+  const [frame, setFrame] = useState<Frame | null>(null);
+  const run = frame?.run ?? saved;
   const statsRef = useRef(stats);
   statsRef.current = stats;
   const [setup, setSetup] = useState<Mode | null>(null);
@@ -90,14 +116,19 @@ export default function Sunpaw() {
   const [showSide, setShowSide] = useState(false);
   const [battleEnding, setBattleEnding] = useState(false);
   const [snd, setSnd] = useState<SoundSettings>(() => loadSoundSettings());
+  const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
+  const [intro, setIntro] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const runRef = useRef(run);
-  runRef.current = run;
+  const runRef = useRef(saved);
+  runRef.current = saved;
+  /** The rest of an enemy turn that is still being shown: its timer, and what ends it. */
+  const showing = useRef<{ timer: number; finish: () => void } | null>(null);
   const floatKey = useRef(0);
   const endTimer = useRef<number | null>(null);
 
-  useEffect(() => saveRun(run), [run]);
+  useEffect(() => saveRun(saved), [saved]);
+  useEffect(() => savePrefs(prefs), [prefs]);
 
   // Sound: browsers allow audio only after a tap or key press, so the first one starts it.
   // Every button in the game gives a soft tap; buttons with their own sound opt out.
@@ -122,15 +153,22 @@ export default function Sunpaw() {
   }, []);
   // Music follows the screen: calm between fights, livelier in fights, darker for a boss.
   const screen = playing && run ? run.screen : 'title';
+  // Each chapter has its own music; the title plays the newest open chapter's.
   const bossFight = !!run?.battle?.boss;
+  const place = playing && run ? chapterOf(run).id : CHAPTERS[chaptersOpen(stats) - 1].id;
   useEffect(() => {
-    if (screen === 'over' || screen === 'won') setMood('off');
-    else if (screen === 'battle') setMood(bossFight ? 'boss' : 'battle');
-    else setMood('calm');
-  }, [screen, bossFight]);
+    const mood = screen === 'over' || screen === 'won' ? 'off' : screen === 'battle' ? (bossFight ? 'boss' : 'battle') : 'calm';
+    setMood(mood, place);
+  }, [screen, bossFight, place]);
+  useEffect(() => {
+    if (!intro) return;
+    const t = setTimeout(() => setIntro(false), INTRO_MS);
+    return () => clearTimeout(t);
+  }, [intro]);
   useEffect(
     () => () => {
       if (endTimer.current) clearTimeout(endTimer.current);
+      if (showing.current) clearTimeout(showing.current.timer);
     },
     [],
   );
@@ -141,14 +179,52 @@ export default function Sunpaw() {
 
   /** Apply a rule from engine.ts to a copy of the run. */
   function act(fn: (r: Run) => Fx[] | void) {
+    showing.current?.finish();
     const prev = runRef.current;
     if (!prev) return;
     const next = structuredClone(prev);
-    const fx = fn(next);
+    const fx = fn(next) || [];
+    record(prev, next)(fx);
+  }
+
+  /** End the turn: the rules run at once, so the save is right, then the enemy's turn is shown step by step. */
+  function endMyTurn() {
+    showing.current?.finish();
+    const prev = runRef.current;
+    if (prev?.screen !== 'battle') return;
+    const next = structuredClone(prev);
+    const frames: Frame[] = [];
+    let seen = 0;
+    const fx = endTurn(next, (kind, all) => {
+      frames.push({ kind, run: structuredClone(next), fx: all.slice(seen), key: floatKey.current++ });
+      seen = all.length;
+    });
+    const show = record(prev, next);
+    const finish = () => {
+      if (showing.current) clearTimeout(showing.current.timer);
+      showing.current = null;
+      setFrame(null);
+      show(fx.slice(seen));
+    };
+    const step = (i: number) => {
+      const f = frames[i];
+      if (!f) return finish();
+      setFrame(f);
+      addFloats(f.fx);
+      frameCues(i ? frames[i - 1].run : prev, f);
+      showing.current = { finish, timer: window.setTimeout(() => step(i + 1), FRAME_MS[f.kind] * (prefs.quick ? QUICK : 1)) };
+    };
+    step(0);
+  }
+
+  /** Keep the run and the profile after an action. Returns what then shows it: sounds, numbers and toasts. */
+  function record(prev: Run, next: Run) {
     // Goals and spice unlocks last between runs, so they go in the profile.
     const pr = progress(prev, next, statsRef.current);
     if (pr.done.length) next.goals = [...(next.goals ?? []), ...pr.done];
     let profile = pr.stats;
+    // The first fight is over, however it went: no more tips.
+    if (!profile.tipsSeen && prev.screen === 'battle' && next.screen !== 'battle') profile = { ...profile, tipsSeen: true };
     const enemyDied =
       prev.screen === 'battle' &&
       (next.screen === 'reward' || next.screen === 'won') &&
@@ -156,7 +232,7 @@ export default function Sunpaw() {
       next.battle.enemy.hp <= 0;
     runRef.current = next;
     setRun(next);
-    if (enemyDied) {
+    const fall = () => {
       if (endTimer.current) clearTimeout(endTimer.current);
       setBattleEnding(true);
       endTimer.current = window.setTimeout(
@@ -166,7 +242,7 @@ export default function Sunpaw() {
         },
         reduceMotion() ? 0 : 650,
       );
-    }
+    };
     if (next.screen !== prev.screen) {
       setSel([]);
       if (next.screen === 'over' || next.screen === 'won') {
@@ -183,25 +259,64 @@ export default function Sunpaw() {
     const news: Omit<Toast, 'key'>[] = pr.done.map((id) => ({ title: `Goal: ${goalById(id).name}`, body: rewardsOf(id).length ? `Unlocked ${rewardsOf(id).join(', ')}` : goalById(id).text }));
     if (pr.spice) news.push({ title: `Spice ${pr.spice} unlocked`, body: `${SPICE[pr.spice].name}: ${SPICE[pr.spice].text}` });
     if (pr.chapter) news.push({ title: `Chapter ${pr.chapter + 1} opened`, body: CHAPTERS[pr.chapter].name });
-    // When the run ends here, the end screen lists them instead.
-    if (news.length && next.screen !== 'won' && next.screen !== 'over') {
-      const add = news.map((t) => ({ ...t, key: floatKey.current++ }));
-      setToasts((ts) => [...ts, ...add]);
-      setTimeout(() => setToasts((ts) => ts.filter((t) => !add.includes(t))), 4500);
-      sfx('relic', 0, 0.5);
-    }
-    playCues(prev, next, fx || [], enemyDied);
-    if (fx && fx.length) {
-      const add = fx.filter((f) => f.kind !== 'shatter').map((f) => ({ ...f, key: floatKey.current++ }));
-      setFloats((fl) => [...fl, ...add]);
-      setTimeout(() => setFloats((fl) => fl.filter((f) => !add.includes(f))), 1000);
-      // A shattered glass card gets its own, longer effect over the screen.
-      const broke = fx.filter((f) => f.kind === 'shatter' && f.card).map((f) => ({ ...f, key: floatKey.current++ }));
-      if (broke.length) {
-        setShatters((sh) => [...sh, ...broke]);
-        setTimeout(() => setShatters((sh) => sh.filter((f) => !broke.includes(f))), 2200);
+    return (fx: Fx[]) => {
+      if (enemyDied) fall();
+      if (prev.screen === 'map' && next.screen === 'battle' && next.battle?.boss) setIntro(true);
+      // When the run ends here, the end screen lists them instead.
+      if (news.length && next.screen !== 'won' && next.screen !== 'over') {
+        const add = news.map((t) => ({ ...t, key: floatKey.current++ }));
+        setToasts((ts) => [...ts, ...add]);
+        setTimeout(() => setToasts((ts) => ts.filter((t) => !add.includes(t))), 4500);
+        sfx('relic', 0, 0.5);
       }
+      playCues(prev, next, fx, enemyDied);
+      if (fx.length) {
+        addFloats(fx);
+        // A shattered glass card gets its own, longer effect over the screen.
+        const broke = fx.filter((f) => f.kind === 'shatter' && f.card).map((f) => ({ ...f, key: floatKey.current++ }));
+        if (broke.length) {
+          setShatters((sh) => [...sh, ...broke]);
+          setTimeout(() => setShatters((sh) => sh.filter((f) => !broke.includes(f))), 2200);
+        }
+      }
+    };
+  }
+
+  /** Numbers that fly off the fighters. */
+  function addFloats(fx: Fx[]) {
+    const add = fx.filter((f) => f.kind !== 'shatter').map((f) => ({ ...f, key: floatKey.current++ }));
+    if (!add.length) return;
+    setFloats((fl) => [...fl, ...add]);
+    setTimeout(() => setFloats((fl) => fl.filter((f) => !add.includes(f))), 1000);
+  }
+
+  /** Sounds for one step of the enemy's turn. Several things can happen in a move, so they follow each other. */
+  function frameCues(before: Run, f: Frame) {
+    const [b, a] = [before.battle!, f.run.battle!];
+    const quick = prefs.quick ? QUICK : 1;
+    if (f.kind === 'move') {
+      const cues: [boolean, Sfx][] = [
+        [a.enemy.str > b.enemy.str, 'growl'],
+        [a.enemy.blk > b.enemy.blk, 'guard'],
+        [a.enemy.hp > b.enemy.hp, 'heal'],
+        [(a.enemy.spikes ?? 0) > (b.enemy.spikes ?? 0), 'spikes'],
+        [a.weak > b.weak, 'weak'],
+        [(a.frail ?? 0) > (b.frail ?? 0), 'frail'],
+        [a.dim > b.dim, 'dim'],
+        [f.run.gold < before.gold, 'steal'],
+        [a.blk < b.blk, 'frail'],
+      ];
+      cues.filter(([on]) => on).forEach(([, name], i) => sfx(name, 0, i * 0.13 * quick));
+      return;
     }
+    if (f.kind === 'ready') return sfx(a.blk > b.blk ? 'block' : 'heal');
+    if (f.kind === 'bleed') return sfx('bleed');
+    if (f.kind === 'leech') return sfx('leech');
+    const lost = before.hp - f.run.hp;
+    if (f.kind === 'pierce') sfx('pierce');
+    else if (f.kind === 'hug') sfx('hit');
+    else sfx(lost > 0 ? 'hurt' : 'blocked');
+    if (lost > 0) buzz(prefs, lost >= f.run.max * BIG ? 70 : 30);
   }
 
   /** Sounds for what an action changed. The hand chime and discard swish are played by their buttons. */
@@ -209,8 +324,11 @@ export default function Sunpaw() {
     const amount = (f: Fx) => Math.abs(parseInt(f.text, 10)) || 0;
     const enemyMax = prev.battle?.enemy.max ?? 1;
     const hits = fx.filter((f) => f.target === 'enemy' && f.kind === 'dmg');
-    if (hits.length) sfx(hits.some((f) => amount(f) >= enemyMax * 0.2) ? 'bigHit' : 'hit', 0, 0.12);
-    else if (fx.some((f) => f.target === 'enemy' && f.text === 'blocked')) sfx('blocked', 0, 0.12);
+    const big = hits.some((f) => amount(f) >= enemyMax * BIG);
+    if (hits.length) sfx(big ? 'bigHit' : 'hit');
+    else if (fx.some((f) => f.target === 'enemy' && f.text === 'blocked')) sfx('blocked');
+    if (big) buzz(prefs, [20, 30, 50]);
+    if ((next.battle?.enemy.bleed ?? 0) > (prev.battle?.enemy.bleed ?? 0) && prev.screen === 'battle') sfx('bleed', 0, 0.18);
     if (fx.some((f) => f.target === 'player' && f.kind === 'dmg')) sfx('hurt');
     else if (fx.some((f) => f.target === 'player' && f.text === 'blocked')) sfx('blocked');
     if (fx.some((f) => f.kind === 'blk')) sfx('block', 0, 0.2);
@@ -220,7 +338,7 @@ export default function Sunpaw() {
     if (next.screen === 'won' && prev.screen !== 'won') sfx('won', 0, 0.4);
     else if (next.screen === 'over' && prev.screen !== 'over') sfx('lost', 0, 0.3);
     else if (enemyDied) sfx('victory', 0, 0.35);
-    else if (prev.screen === 'map' && next.screen !== 'map') sfx(next.screen === 'battle' ? 'encounter' : 'step');
+    else if (prev.screen === 'map' && next.screen !== 'map') sfx(next.screen === 'battle' ? (next.battle?.boss ? 'boss' : 'encounter') : 'step');
     else if (prev.screen !== 'battle') {
       if (next.relics.length > prev.relics.length) sfx('relic');
       else if (next.deck.length > prev.deck.length) sfx('card');
@@ -232,14 +350,16 @@ export default function Sunpaw() {
 
   /** New run: once anything is unlocked, first pick a chapter, backpack and spice level. */
   function startNew(mode: Mode = run?.mode ?? 'story', chapter?: ChapterId) {
+    if (mode === 'endless' && !chaptersBeaten(stats).length) return;
     setSetupAt(chapter);
     if (spiceUnlocked(stats) > 0 || (mode === 'story' && chaptersOpen(stats) > 1) || BACKPACKS.some((b) => b.unlock && backpackOpen(stats, b.id))) setSetup(mode);
     else beginRun(mode, 0, 'classic', 'city');
   }
 
   function beginRun(mode: Mode, spice: number, pack: string, chapter: ChapterId) {
+    showing.current?.finish();
     setSetup(null);
-    const r = newRun(Date.now(), mode, { spice, pack, chapter, extras: unlockedRelics(stats) });
+    const r = newRun(Date.now(), mode, { spice, pack, chapter, extras: unlockedRelics(stats), pool: chaptersBeaten(stats) });
     const s = { ...stats, runs: stats.runs + 1, last: { spice, pack, chapter } };
     setStats(s);
     saveStats(s);
@@ -251,14 +371,39 @@ export default function Sunpaw() {
     setPlaying(true);
   }
 
+  function setTips(on: boolean) {
+    const s = { ...statsRef.current, tipsSeen: !on };
+    statsRef.current = s;
+    setStats(s);
+    saveStats(s);
+  }
+
+  /** Progress brought over from another device replaces what is here. */
+  function loadSaved(p: Saved) {
+    showing.current?.finish();
+    const s = migrateProfile(p.stats);
+    const r = withPool(p.run, s);
+    statsRef.current = s;
+    runRef.current = r;
+    setStats(s);
+    saveStats(s);
+    setRun(r);
+    setSel([]);
+    setPlaying(false);
+    setShowSettings(false);
+    setConfirmQuit(false);
+    setToasts((ts) => [...ts, { key: floatKey.current++, title: 'Progress loaded', body: r ? 'Tap Continue to pick up your run.' : 'Welcome back!' }]);
+    setTimeout(() => setToasts([]), 4500);
+  }
+
   // When the last hand of the turn is played, the enemy acts after a short pause.
-  const outOfPlays = run?.screen === 'battle' && run.battle?.plays === 0;
+  const outOfPlays = saved?.screen === 'battle' && saved.battle?.plays === 0;
   useEffect(() => {
     if (!outOfPlays) return;
-    const t = setTimeout(() => act(endTurn), 700);
+    const t = setTimeout(endMyTurn, prefs.quick ? 350 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outOfPlays, run?.battle?.turn]);
+  }, [outOfPlays, saved?.battle?.turn]);
 
   if (!playing || !run) {
     return (
@@ -269,6 +414,7 @@ export default function Sunpaw() {
         {showSettings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
             <SoundPanel snd={snd} setSnd={setSnd} />
+            <PlayPanel prefs={prefs} setPrefs={setPrefs} />
             <ThemePanel />
             {fs.can && (
               <div className="ld-row">
@@ -278,11 +424,13 @@ export default function Sunpaw() {
                 </button>
               </div>
             )}
+            <SavePanel run={saved} stats={stats} onLoad={loadSaved} />
           </Modal>
         )}
+        <Toasts list={toasts} />
         {showHelp && (
           <Modal title="How to play" onClose={() => setShowHelp(false)}>
-            <HelpPanel />
+            <HelpPanel tips={!stats.tipsSeen} setTips={setTips} />
           </Modal>
         )}
       </Title>
@@ -337,14 +485,17 @@ export default function Sunpaw() {
           bySuit={bySuit}
           setBySuit={setBySuit}
           dying={battleEnding}
+          frame={frame}
+          onSkip={() => showing.current?.finish()}
+          quick={prefs.quick}
+          intro={intro}
+          tips={!stats.tipsSeen}
+          onTipsDone={() => setTips(false)}
           showSide={showSide}
           setShowSide={setShowSide}
           onPlay={() => {
             const ids = sel;
             setSel([]);
-            const r = runRef.current;
-            const sc = r?.battle && scoreHand(r, r.battle.hand.filter((c) => ids.includes(c.id)));
-            if (sc) sfx('hand', 1 - HANDS.findIndex((h) => h[0] === sc.name) / (HANDS.length - 1));
             act((r) => playHand(r, ids));
           }}
           onDiscard={() => {
@@ -355,10 +506,11 @@ export default function Sunpaw() {
           }}
           onEnd={() => {
             setSel([]);
-            act(endTurn);
+            endMyTurn();
           }}
         />
       )}
+      {intro && run.battle && <BossIntro run={run} onDone={() => setIntro(false)} />}
       {run.screen === 'reward' && !battleEnding && <RewardView run={run} act={act} />}
       {run.screen === 'shop' && (
         <ShopView
@@ -394,17 +546,7 @@ export default function Sunpaw() {
       )}
       {setup && <RunSetup mode={setup} stats={stats} first={setupAt} replaces={false} onStart={beginRun} onClose={() => setSetup(null)} />}
       {showGoals && <GoalsPanel stats={stats} onClose={() => setShowGoals(false)} />}
-      <div className="ld-toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.key} className="ld-toast">
-            <Icon name="trophy" size={20} />
-            <span>
-              <b>{t.title}</b>
-              <span>{t.body}</span>
-            </span>
-          </div>
-        ))}
-      </div>
+      <Toasts list={toasts} />
 
       {showDeck && (
         <Modal
@@ -494,10 +636,11 @@ export default function Sunpaw() {
             <summary>Settings</summary>
             <ThemePanel />
             <SoundPanel snd={snd} setSnd={setSnd} />
+            <PlayPanel prefs={prefs} setPrefs={setPrefs} />
           </details>
           <details className="ld-help">
             <summary>How to play</summary>
-            <HelpPanel />
+            <HelpPanel tips={!stats.tipsSeen} setTips={setTips} />
           </details>
           <div className="ld-row">
             {fs.can && (
@@ -538,6 +681,22 @@ export default function Sunpaw() {
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+function Toasts({ list }: { list: Toast[] }) {
+  return (
+    <div className="ld-toasts" aria-live="polite">
+      {list.map((t) => (
+        <div key={t.key} className="ld-toast">
+          <Icon name="trophy" size={20} />
+          <span>
+            <b>{t.title}</b>
+            <span>{t.body}</span>
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -597,6 +756,7 @@ function RoomFrame({ run, art, title, sub, guest, beru = true, children }: { run
   return (
     <div className={`ld-roomx ld-room-${art}`}>
       <div className="ld-scene" style={src ? ({ '--scene': `url("${src}")` } as CSSProperties) : undefined} aria-hidden="true">
+        <Air chapter={chapterOf(run).id} />
         {beru && (
           <span className="ld-guest ld-guest-beru" style={fighterBox('beru')}>
             <Fighter id="beru" label="" />
@@ -624,9 +784,11 @@ function RoomFrame({ run, art, title, sub, guest, beru = true, children }: { run
 function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, onSettings, onHelp, children }: { run: Run | null; stats: Stats; onNew: () => void; onEndless: () => void; onContinue: () => void; onGallery: () => void; onGoals: () => void; onSettings: () => void; onHelp: () => void; children?: ReactNode }) {
   const legend = goalsDone(stats).has('spice10');
   const chapter = CHAPTERS[chaptersOpen(stats) - 1];
+  const canEndless = chaptersBeaten(stats).length > 0;
   return (
     <div className={`ld ld-lantern ld-title ld-ch-${chapter.id}`}>
       <div className="ld-sewer" aria-hidden="true" />
+      <Air chapter={chapter.id} />
       <nav className="ld-tags" aria-label="More">
         <button type="button" className="ld-tag" onClick={onGoals}>
           Goals
@@ -677,8 +839,9 @@ function Title({ run, stats, onNew, onEndless, onContinue, onGallery, onGoals, o
           <button type="button" className={run ? 'ld-btn' : 'ld-btn ld-pri'} onClick={onNew}>
             {run ? 'New run' : 'Start a run'}
           </button>
-          <button type="button" className="ld-btn" onClick={onEndless}>
+          <button type="button" className="ld-btn" onClick={onEndless} disabled={!canEndless}>
             Endless run
+            {!canEndless && <small>Beat a chapter first</small>}
           </button>
         </div>
         {run && <p className="ld-note">A new run replaces the saved one.</p>}
@@ -1022,6 +1185,36 @@ function Bar({ hp, max }: { hp: number; max: number }) {
   );
 }
 
+/** One step of counting a hand: the sum so far, and the card that was just added. */
+interface Count {
+  name: string;
+  base: number;
+  mult: string;
+  total: number;
+  id?: number;
+  add?: number;
+  /** Cards on their way to the enemy. */
+  away?: number[];
+}
+
+/** Builds a score up card by card. What relics and effects add comes last, in one go. */
+function countSteps(run: Run, s: Score, cards: Card[]): Count[] {
+  let base = s.baseParts[0].v;
+  let mult = s.multParts[0].v;
+  const now = (extra: Partial<Count> = {}): Count => ({ name: s.name, base, mult: `${mult}`, total: base * mult, ...extra });
+  const steps = [now()];
+  for (const c of cards) {
+    if (!s.scoring.includes(c.id) || c.s === 'wraith') continue;
+    const times = c.mod === 'echo' ? 2 : 1;
+    const add = (c.r + c.bonus + (c.mod === 'ember' ? 6 : 0)) * times;
+    base += add;
+    if (c.s === 'blade') mult += times * (run.relics.includes('rune-lens') ? 2 : 1);
+    steps.push(now({ id: c.id, add }));
+  }
+  if (s.total !== base * mult) steps.push({ name: s.name, base: s.base, mult: fmtMult(s), total: s.total });
+  return steps;
+}
+
 function BattleView(props: {
   run: Run;
   sel: number[];
@@ -1030,13 +1223,20 @@ function BattleView(props: {
   bySuit: boolean;
   setBySuit: (b: boolean) => void;
   dying: boolean;
+  /** The step of the enemy's turn being shown, if any. */
+  frame: Frame | null;
+  onSkip: () => void;
+  quick: boolean;
+  intro: boolean;
+  tips: boolean;
+  onTipsDone: () => void;
   showSide: boolean;
   setShowSide: (b: boolean) => void;
   onPlay: () => void;
   onDiscard: () => void;
   onEnd: () => void;
 }) {
-  const { run, sel, setSel, floats, bySuit, setBySuit, dying, showSide, setShowSide, onPlay, onDiscard, onEnd } = props;
+  const { run, sel, setSel, floats, bySuit, setBySuit, dying, frame, onSkip, quick, intro, tips, onTipsDone, showSide, setShowSide, onPlay, onDiscard, onEnd } = props;
   const b = run.battle!;
   const e = b.enemy;
   const def = enemyById(e.id);
@@ -1045,10 +1245,14 @@ function BattleView(props: {
   const score = useMemo(() => scoreHand(run, chosen), [run, sel]); // eslint-disable-line react-hooks/exhaustive-deps
   const scoring = new Set(score?.scoring ?? []);
   const hand = [...b.hand].sort((a, c) => (bySuit ? a.s.localeCompare(c.s) || a.r - c.r : a.r - c.r || a.s.localeCompare(c.s)));
-  const busy = b.plays === 0 || dying;
+  /** The hand being counted before it lands, card by card. */
+  const [count, setCount] = useState<Count | null>(null);
+  const busy = b.plays === 0 || dying || !!frame || !!count || intro;
   const prevHp = useRef({ p: run.hp, e: e.hp });
-  const [shake, setShake] = useState<'p' | 'e' | null>(null);
-  const [lunge, setLunge] = useState<'p' | 'e' | null>(null);
+  const rootEl = useRef<HTMLDivElement>(null);
+  const youEl = useRef<HTMLDivElement>(null);
+  const foeEl = useRef<HTMLDivElement>(null);
+  const [fluff, setFluff] = useState(0);
   const [played, setPlayed] = useState<{ card: Card; key: number }[]>([]);
   const playedKey = useRef(0);
   const wide = useMedia('(min-width: 1000px) and (orientation: landscape)');
@@ -1060,22 +1264,36 @@ function BattleView(props: {
     else setSheet(true);
     setTab(t);
   };
+  useEffect(() => arrive(foeEl.current, b.boss && b.playedThisFight === 0 && b.turn === 1), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Movement follows what changed: whoever lost health is struck.
   useEffect(() => {
-    let hit: 'p' | 'e' | null = null;
-    if (e.hp < prevHp.current.e) hit = 'e';
-    else if (run.hp < prevHp.current.p) {
-      hit = 'p';
-      setLunge('e');
-    }
+    const was = prevHp.current;
     prevHp.current = { p: run.hp, e: e.hp };
-    if (!hit) return;
-    setShake(hit);
-    const t = setTimeout(() => {
-      setShake(null);
-      setLunge((w) => (w === 'e' ? null : w));
-    }, 420);
-    return () => clearTimeout(t);
+    if (e.hp < was.e) {
+      const big = was.e - e.hp >= e.max * BIG || e.hp <= 0;
+      struck(foeEl.current, big);
+      if (big) {
+        quake(rootEl.current);
+        setFluff((n) => n + 1);
+      }
+    }
+    if (run.hp < was.p) {
+      const big = was.p - run.hp >= run.max * BIG;
+      struck(youEl.current, big);
+      if (big) quake(rootEl.current);
+    }
   }, [run.hp, e.hp]);
+  // The enemy moves with each step of its turn.
+  useEffect(() => {
+    if (!frame) return;
+    if (frame.kind === 'move') hop(foeEl.current);
+    if (frame.kind === 'hug') lunge(youEl.current, 1);
+    if (frame.kind === 'hit' || frame.kind === 'pierce') {
+      lunge(foeEl.current, -1);
+      if (frame.fx.some((f) => f.target === 'player' && f.text === 'blocked')) guarded(youEl.current);
+    }
+  }, [frame]);
 
   const toggle = (id: number) => {
     if (busy) return;
@@ -1083,22 +1301,69 @@ function BattleView(props: {
     else if (sel.length < 5) setSel([...sel, id]);
   };
 
+  // Playing a hand: count it card by card, then throw the cards, then let it land.
+  // `landing` ends all that at once, for a tap that skips it.
+  const timer = useRef<number | null>(null);
+  const landing = useRef<(() => void) | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const playNow = () => {
     if (!score || !b.plays || busy) return;
-    const shown = chosen.map((c) => ({ card: c, key: playedKey.current++ }));
-    setPlayed(shown);
-    setLunge('p');
-    window.setTimeout(() => setLunge((w) => (w === 'p' ? null : w)), 420);
-    window.setTimeout(() => setPlayed((list) => list.filter((x) => !shown.includes(x))), 700);
-    onPlay();
+    const s = score;
+    const cards = hand.filter((c) => sel.includes(c.id));
+    const steps = quick || reduceMotion() ? [] : countSteps(run, s, cards);
+    const wait = (ms: number, then: () => void) => (timer.current = window.setTimeout(then, ms));
+    const land = () => {
+      if (timer.current) clearTimeout(timer.current);
+      landing.current = null;
+      setCount(null);
+      onPlay();
+    };
+    const hurl = () => {
+      const shown = cards.map((c) => ({ card: c, key: playedKey.current++ }));
+      setPlayed(shown);
+      window.setTimeout(() => setPlayed((list) => list.filter((x) => !shown.includes(x))), 620);
+      lunge(youEl.current, 1);
+      sfx('hand', 1 - HANDS.findIndex((h) => h[0] === s.name) / (HANDS.length - 1));
+      setCount({ name: s.name, base: s.base, mult: fmtMult(s), total: s.total, away: cards.map((c) => c.id) });
+      wait(quick ? 90 : 190, land);
+    };
+    const step = (i: number) => {
+      const c = steps[i];
+      if (!c) return hurl();
+      setCount(c);
+      if (c.id != null) sfx('count', i);
+      else if (i) sfx('mult');
+      wait(i === steps.length - 1 ? 300 : c.id == null && !i ? 110 : 135, () => step(i + 1));
+    };
+    landing.current = land;
+    step(0);
   };
+  const skip = () => {
+    if (frame) onSkip();
+    else landing.current?.();
+  };
+
+  const [tipRead, setTipRead] = useState(false);
+  // A tip waits until the last hand has landed, so it doesn't cover it.
+  const [settled, setSettled] = useState(true);
+  useEffect(() => {
+    if (!tips || !b.playedThisFight) return;
+    setSettled(false);
+    const t = setTimeout(() => setSettled(true), 1000);
+    return () => clearTimeout(t);
+  }, [tips, b.playedThisFight]);
+  const tip = useTip(tips && settled && !dying && !frame && !count && !intro && b.plays > 0, run, sel, score, tipRead);
+  const hinted = new Set(tip?.cards.map((c) => c.id));
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const t = ev.target as HTMLElement;
       if (t.closest('input, textarea, select, dialog')) return;
-      if (ev.key === 'Enter' && sel.length && b.plays && !t.closest('button')) playNow();
-      else if (ev.key.toLowerCase() === 'd' && sel.length && b.discs) onDiscard();
+      if ((frame || count) && (ev.key === 'Enter' || ev.key === ' ')) {
+        ev.preventDefault();
+        skip();
+      } else if (ev.key === 'Enter' && sel.length && b.plays && !t.closest('button')) playNow();
+      else if (ev.key.toLowerCase() === 'd' && sel.length && b.discs && !busy) onDiscard();
       else if (ev.key.toLowerCase() === 'e' && !busy) onEnd();
       else if (ev.key === 'Escape' && wide && showSide) setShowSide(false);
     };
@@ -1119,14 +1384,27 @@ function BattleView(props: {
   const side = wide && showSide;
 
   return (
-    <div className={`ld-fight${side ? ' ld-with-side' : ''}`}>
+    <div ref={rootEl} className={`ld-fight${side ? ' ld-with-side' : ''}${frame ? ' ld-foe-turn' : ''}${intro ? ' ld-meeting' : ''}`}>
       <div className="ld-sewer" aria-hidden="true" />
+      <Air chapter={chapterOf(run).id} />
+      {/* while something is being shown, a tap anywhere gets on with it */}
+      {(frame || count) && <div className="ld-skip" onPointerDown={skip} aria-hidden="true" />}
 
-      <section className="ld-board" aria-live="polite">
-        <div className="ld-hand-name" style={{ '--len': (score?.name ?? 'Pick cards').length } as CSSProperties}>
-          {score ? score.name : 'Pick cards'}
+      <section className={`ld-board${count ? ' ld-counting' : ''}`} aria-live={count || frame ? 'off' : 'polite'}>
+        <div className="ld-hand-name" style={{ '--len': (count?.name ?? score?.name ?? (frame ? def.name : 'Pick cards')).length } as CSSProperties}>
+          {count?.name ?? score?.name ?? (frame ? def.name : 'Pick cards')}
         </div>
-        {score && (
+        {count && (
+          <>
+            <div className="ld-total" key={`${count.id}-${count.total}`} style={{ '--len': Math.max(2, String(score?.total ?? count.total).length) } as CSSProperties}>
+              {count.total}
+            </div>
+            <div className="ld-calc">
+              {count.base} × {count.mult}
+            </div>
+          </>
+        )}
+        {score && !count && (
           <>
             <div className="ld-total" key={score.total} style={{ '--len': Math.max(2, String(score.total).length) } as CSSProperties}>
               {score.total}
@@ -1148,7 +1426,7 @@ function BattleView(props: {
         </button>
       </section>
 
-      <div className={`ld-ent ld-player${shake === 'p' ? ' shake' : ''}${lunge === 'p' ? ' ld-lunge' : ''}${b.blk > 0 ? ' has-block' : ''}`} style={fighterBox('beru')}>
+      <div ref={youEl} className={`ld-ent ld-player${b.blk > 0 ? ' has-block' : ''}`} style={fighterBox('beru')}>
         <button type="button" className="ld-ent-btn" onClick={() => openInfo('you')} aria-label="Beru the sun bear: show your effects">
           <Fighter id="beru" label="Beru the sun bear" />
         </button>
@@ -1157,7 +1435,8 @@ function BattleView(props: {
       </div>
 
       <div
-        className={`ld-ent ld-enemy ld-${def.tier}${shake === 'e' ? ' shake' : ''}${lunge === 'e' ? ' ld-lunge' : ''}${e.blk > 0 ? ' has-block' : ''}${dying ? ' ld-dying' : ''}`}
+        ref={foeEl}
+        className={`ld-ent ld-enemy ld-${def.tier}${e.blk > 0 ? ' has-block' : ''}${dying ? ' ld-dying' : ''}`}
         style={fighterBox(e.id)}
       >
         <button type="button" className="ld-ent-btn" onClick={() => openInfo('enemy')} aria-label={`${def.name}: show its moves and effects`}>
@@ -1168,13 +1447,22 @@ function BattleView(props: {
         </button>
         <Plate name={def.name} hp={e.hp} max={e.max} effects={enemyEffects(run)} onOpen={() => openInfo('enemy')} />
         <Floats list={floats} target="enemy" />
+        {fluff > 0 && <Fluff key={fluff} />}
       </div>
 
       <div className="ld-dock">
         <div className="ld-hand">
           {hand.map((c, i) => (
-            <CardView key={c.id} card={c} selected={sel.includes(c.id)} scoring={scoring.has(c.id)} style={place(i)} onClick={() => toggle(c.id)} />
+            <CardView key={c.id} card={c} selected={sel.includes(c.id)} scoring={scoring.has(c.id)} extra={count?.id === c.id ? 'ld-hop' : count?.away?.includes(c.id) ? 'ld-away' : hinted.has(c.id) && !sel.includes(c.id) ? 'ld-hint' : ''} style={place(i)} onClick={() => toggle(c.id)} />
           ))}
+          {hand.map(
+            (c, i) =>
+              count?.id === c.id && (
+                <span key={`+${c.id}`} className="ld-plus" style={place(i)} aria-hidden="true">
+                  <b>+{count.add}</b>
+                </span>
+              ),
+          )}
           {Array.from({ length: dimSlots }, (_, i) => (
             <span key={`e${i}`} className="ld-slot" style={place(hand.length + i)} title="Dimmed: one fewer card this turn" role="img" aria-label="Dimmed: one fewer card this turn">
               <Icon name="dim" size={18} />
@@ -1190,7 +1478,7 @@ function BattleView(props: {
           <button type="button" className="ld-act ld-act-end" disabled={busy} onClick={onEnd} aria-label="Skip: end your turn" title="End your turn. The enemy acts.">
             Skip
           </button>
-          <button type="button" className="ld-act ld-act-play" data-sfx="off" disabled={!score || !b.plays || dying} onClick={playNow}>
+          <button type="button" className="ld-act ld-act-play" data-sfx="off" disabled={!score || busy} onClick={playNow}>
             Play hand<small>{b.plays} left</small>
           </button>
           <button type="button" className="ld-act ld-act-discard" data-sfx="off" disabled={!sel.length || !b.discs || busy} onClick={onDiscard}>
@@ -1199,6 +1487,7 @@ function BattleView(props: {
         </div>
       </div>
 
+      {tip && !sheet && <Tip run={run} tip={tip} score={score} onNext={() => (tip.step === 'enemy' ? setTipRead(true) : onTipsDone())} onClose={onTipsDone} />}
       {side && (
         <aside className="ld-side" aria-label="Details">
           <button type="button" className="ld-icon-btn ld-side-x" onClick={() => setShowSide(false)} aria-label="Close details">
@@ -1571,9 +1860,9 @@ function Breakdown({ s }: { s: Score }) {
 /* ---------- cards ---------- */
 
 /** A card: a sheet of felt in the suit's colour with its emblem stitched on. */
-function CardView({ card, selected, scoring, small, faded, style, onClick }: { card: Card; selected?: boolean; scoring?: boolean; small?: boolean; faded?: boolean; style?: CSSProperties; onClick?: () => void }) {
+function CardView({ card, selected, scoring, small, faded, extra, style, onClick }: { card: Card; extra?: string; selected?: boolean; scoring?: boolean; small?: boolean; faded?: boolean; style?: CSSProperties; onClick?: () => void }) {
   const label = `${card.r} of ${suitName(card.s)}${card.bonus ? `, +${card.bonus}` : ''}${card.mod ? `, ${MODS[card.mod].name}: ${MODS[card.mod].text}` : ''}${faded ? ' (drawn)' : ''}`;
-  const cls = `ld-fc s-${card.s}${scoring ? ' scoring' : ''}${small ? ' small' : ''}${faded ? ' faded' : ''}${card.mod ? ` m-${card.mod}` : ''}`;
+  const cls = `ld-fc s-${card.s}${scoring ? ' scoring' : ''}${small ? ' small' : ''}${faded ? ' faded' : ''}${card.mod ? ` m-${card.mod}` : ''}${extra ? ` ${extra}` : ''}`;
   const inner = (
     <>
       <span className="ld-fc-rank">
@@ -2225,7 +2514,13 @@ function RunSetup({ mode, stats, first, replaces, onStart, onClose }: { mode: Mo
   return (
     <Modal title={mode === 'endless' ? 'New endless run' : 'New run'} onClose={onClose}>
       {mode === 'endless' ? (
-        <p className="ld-muted">Every depth is a chapter picked at random, and each one is harder than the last.</p>
+        <p className="ld-muted">
+          Every depth is a chapter you have beaten in the story, picked at random, and each one is harder than the last. Yours so far:{' '}
+          {chaptersBeaten(stats)
+            .map((id) => chapterById(id).name)
+            .join(', ')}
+          .
+        </p>
       ) : (
         <>
           <h3 className="ld-setup-h">Chapter</h3>
@@ -2555,9 +2850,49 @@ function ThemePanel() {
   );
 }
 
-function HelpPanel() {
+/** How fights play. */
+function PlayPanel({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Prefs) => void }) {
+  return (
+    <div className="ld-sound">
+      <label className="ld-sound-row ld-sound-switch">
+        <span>
+          <b>Quick fights</b>
+          <span className="ld-muted">Skip the card by card count and shorten enemy turns. You can also tap to skip one.</span>
+        </span>
+        <input type="checkbox" role="switch" checked={prefs.quick} onChange={(e) => setPrefs({ ...prefs, quick: e.target.checked })} />
+      </label>
+      {canBuzz() && (
+        <label className="ld-sound-row ld-sound-switch">
+          <span>
+            <b>Vibration</b>
+            <span className="ld-muted">A small buzz on hard hits.</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={prefs.buzz}
+            onChange={(e) => {
+              const p = { ...prefs, buzz: e.target.checked };
+              setPrefs(p);
+              buzz(p, 40);
+            }}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+function HelpPanel({ tips, setTips }: { tips: boolean; setTips: (on: boolean) => void }) {
   return (
     <>
+      <label className="ld-sound-row ld-sound-switch">
+        <span>
+          <b>Fight tips</b>
+          <span className="ld-muted">Walks you through your next fight, then turns itself off.</span>
+        </span>
+        <input type="checkbox" role="switch" checked={tips} onChange={(e) => setTips(e.target.checked)} />
+      </label>
       <ol className="ld-help-steps">
         {steps.map((st) => (
           <li key={st.title}>

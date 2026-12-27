@@ -98,6 +98,84 @@
     --fx: min(28dvw, calc(50dvw - var(--fs) * 0.31 - 6px));
   }
 }
+/* Each chapter has its own two pictures, with things in slightly other places than in the
+   sewer's. The class is on .ld (Sunpaw.tsx); what a chapter doesn't set is as in the sewer. */
+.ld.ld-ch-city {
+  --wide: url('./art/fight/city-wide.webp');
+  --tall: url('./art/fight/city-tall.webp');
+}
+.ld.ld-ch-sea {
+  --wide: url('./art/fight/sea-wide.webp');
+  --tall: url('./art/fight/sea-tall.webp');
+}
+.ld.ld-ch-island {
+  --wide: url('./art/fight/island-wide.webp');
+  --tall: url('./art/fight/island-tall.webp');
+}
+.ld.ld-ch-mangrove {
+  --wide: url('./art/fight/mangrove-wide.webp');
+  --tall: url('./art/fight/mangrove-tall.webp');
+}
+@media (min-aspect-ratio: 13 / 25) {
+  .ld.ld-lantern.ld-ch-city {
+    --ground: 0.79;
+    --tunnel-x: 0;
+    --glow-x: 35.5%;
+    --glow-y: 34%;
+  }
+  .ld.ld-lantern.ld-ch-sea {
+    --ground: 0.77;
+    --pipe: 0.125;
+    --tunnel-x: 0.003;
+    --tunnel-y: 0.32;
+    --glow-x: 31.5%;
+    --glow-y: 32%;
+  }
+  .ld.ld-lantern.ld-ch-island {
+    --ground: 0.77;
+    --tunnel-x: 0.004;
+    --glow-x: 35%;
+    --glow-y: 35%;
+  }
+  .ld.ld-lantern.ld-ch-mangrove {
+    --ground: 0.83;
+    --pipe: 0.11;
+    --tunnel-x: 0;
+    --glow-x: 35.5%;
+    --glow-y: 35%;
+  }
+}
+@media (max-aspect-ratio: 13 / 25) {
+  /* The ground is further down in these three, so nothing scales them past the window's width:
+     a bit wider leaves room to pan the lantern out from under the score. */
+  .ld.ld-lantern:is(.ld-ch-sea, .ld-ch-island, .ld-ch-mangrove) {
+    --sh: max(calc(var(--foot) / var(--ground)), calc(115dvw / var(--ar)));
+  }
+  .ld.ld-lantern.ld-ch-city {
+    --tunnel-x: 0.06;
+  }
+  .ld.ld-lantern.ld-ch-sea {
+    --ground: 0.73;
+    --pipe: 0.11;
+    --tunnel-x: 0.07;
+    --glow-x: 36%;
+    --glow-y: 34%;
+  }
+  .ld.ld-lantern.ld-ch-mangrove {
+    --ground: 0.73;
+    --pipe: 0.12;
+    --tunnel-x: 0.07;
+    --glow-x: 34%;
+    --glow-y: 33%;
+  }
+  .ld.ld-lantern.ld-ch-island {
+    --ground: 0.72;
+    --pipe: 0.11;
+    --tunnel-x: 0.07;
+    --glow-x: 36%;
+    --glow-y: 34%;
+  }
+}
 @media (min-width: 1000px) and (orientation: landscape) {
   .ld.ld-lantern:has(.ld-with-side) {
     --side-panel: 340px;
@@ -120,12 +198,12 @@
   width: var(--sw);
   height: var(--sh);
   translate: -50% 0;
-  background: url('./art/fight/scene-wide.webp') center / 100% 100% no-repeat;
+  background: var(--wide, url('./art/fight/scene-wide.webp')) center / 100% 100% no-repeat;
   pointer-events: none;
 }
 @media (max-aspect-ratio: 13 / 25) {
   .ld-sewer {
-    background-image: url('./art/fight/scene-tall.webp');
+    background-image: var(--tall, url('./art/fight/scene-tall.webp'));
   }
 }
 /* the ground falls into the dark, where the hand is */
